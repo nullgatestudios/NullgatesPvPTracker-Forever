@@ -2,6 +2,17 @@
 
 All notable changes to **Nullgate's PvP Tracker - Forever** are documented below.
 
+## [1.0.0-beta.2] - 2026-12-05
+
+### Fixed
+
+- **Fights are recorded now.** WoW: Forever only lets addons listen to the combat log in a newer way, which beta.1 didn't use, so nothing was recorded. The addon now listens the way Forever expects.
+- The **Last fought** column no longer runs into the **Zone** heading.
+
+### Good to know
+
+- `/npvp check` now says how the addon listens to the combat log.
+
 ## [1.0.0-beta.1] - 2026-12-05: First Beta
 
 The first test version. Everything below is built and tested outside the game, but not yet in the real client, so please report anything that doesn't work.

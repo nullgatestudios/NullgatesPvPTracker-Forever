@@ -109,6 +109,10 @@ local current = {}
 C_CombatLog = { GetCurrentEventInfo = function() return unpack(current) end, IsCombatLogRestricted = function() return false end }
 unpack = unpack or table.unpack
 
+-- In Forever the combat log is a callback event: frames can't register it, only RegisterEventCallback.
+local callbacks = {}
+function RegisterEventCallback(event, fn) callbacks[event] = fn end
+
 -- The tooltip processor.
 local postCalls = {}
 Enum = { TooltipDataType = { Unit = 2 } }
@@ -131,7 +135,7 @@ local db = NullgatesPvPTrackerDB
 OK(type(db) == "table" and db.alert == true and db.keepDays == 90 and db.filters.view == "all", "saved data gets its defaults")
 OK(SLASH_NULLGATESPVPTRACKER1 == "/npvp" and SLASH_NULLGATESPVPTRACKER2 == "/pvptracker", "slash commands /npvp and /pvptracker")
 OK(_G["BINDING_NAME_NULLGATESPVPTRACKER_TOGGLE"] ~= nil, "the window key binding has a name")
-OK(core.events.COMBAT_LOG_EVENT_UNFILTERED and core.events.UNIT_TARGET and core.events.NAME_PLATE_UNIT_ADDED, "the combat log and targets are listened to")
+OK(callbacks.COMBAT_LOG_EVENT_UNFILTERED and not core.events.COMBAT_LOG_EVENT_UNFILTERED and core.events.UNIT_TARGET and core.events.NAME_PLATE_UNIT_ADDED, "the combat log and targets are listened to")
 Fire("PLAYER_LOGIN")
 OK(postCalls[2] ~= nil, "the unit tooltip is hooked")
 
@@ -139,7 +143,7 @@ OK(postCalls[2] ~= nil, "the unit tooltip is hooked")
 local HOSTILE_PLAYER, ME = 0x400 + 0x40, 0x400 + 0x1
 local function CombatLog(...)
     current = { 0, ... }
-    Fire("COMBAT_LOG_EVENT_UNFILTERED")
+    callbacks.COMBAT_LOG_EVENT_UNFILTERED(nil)
 end
 CombatLog("SPELL_DAMAGE", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 1752, "Sinister Strike", 1, 120, 0)
 CombatLog("SWING_DAMAGE", false, "Player-Me", "Me", ME, 0, "Player-Moo", "Moo", HOSTILE_PLAYER, 0, 40, 0)
@@ -270,7 +274,7 @@ do -- the report window every Nullgate addon shares
 end
 local text = table.concat(db.check or {}, "\n")
 OK(text:find("C_CombatLog.GetCurrentEventInfo=yes", 1, true) ~= nil, "check reports which calls exist")
-OK(text:find("restricted now false", 1, true) and text:find("with an enemy player", 1, true), "check reports what the combat log gave")
+OK(text:find("listening by callback", 1, true) and text:find("restricted now false", 1, true) and text:find("with an enemy player", 1, true), "check reports what the combat log gave")
 OK(text:find("enemy nameplates setting 1", 1, true) ~= nil, "check reports the nameplate setting")
 OK(NullgatesPvPTrackerCheck and NullgatesPvPTrackerCheck.shown, "the check window opens")
 

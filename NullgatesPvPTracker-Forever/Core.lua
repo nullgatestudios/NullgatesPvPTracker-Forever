@@ -95,11 +95,26 @@ local function OnEvent(_, event, ...)
 end
 
 events:SetScript("OnEvent", OnEvent)
-for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "COMBAT_LOG_EVENT_UNFILTERED", "PLAYER_DEAD",
+for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD",
     "UNIT_TARGET", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED",
     "UPDATE_MOUSEOVER_UNIT" }) do
     pcall(events.RegisterEvent, events, event) -- an event this client doesn't have is skipped
 end
+
+-- The combat log. In Forever it's a "callback event": a frame can't register it, only
+-- RegisterEventCallback can (its callback gets an owner first, then the event's values). Older clients
+-- take the normal registration. How it was registered is reported by /npvp check.
+local function ListenToCombatLog()
+    local name = "COMBAT_LOG_EVENT_UNFILTERED"
+    if type(RegisterEventCallback) == "function" then
+        local ok, err = pcall(RegisterEventCallback, name, function() OnEvent(events, name) end)
+        Combat.registered = ok and "callback" or ("callback failed: " .. tostring(err))
+        if ok then return end
+    end
+    local ok, err = pcall(events.RegisterEvent, events, name)
+    Combat.registered = ok and "event" or ((Combat.registered and (Combat.registered .. "; ") or "") .. "event failed: " .. tostring(err))
+end
+ListenToCombatLog()
 
 -- Twice a second: check who's targeting you (not every change has an event); the open window
 -- updates when something was recorded, and once a second anyway (its "last fought" times change).

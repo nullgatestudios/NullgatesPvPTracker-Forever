@@ -26,7 +26,7 @@ local function Columns()
         { key = "iAttacked", label = L["You hit"], width = 56, justify = "CENTER" },
         { key = "killedMe", label = L["Killed you"], width = 64, justify = "CENTER" },
         { key = "iKilled", label = L["You killed"], width = 64, justify = "CENTER" },
-        { key = "last", label = L["Last fought"], width = 72, justify = "RIGHT" },
+        { key = "last", label = L["Last fought"], width = 80, justify = "CENTER" },
         { key = "zone", label = L["Zone"], width = 110 },
         { key = "note", label = L["Note"], width = 104 },
     }

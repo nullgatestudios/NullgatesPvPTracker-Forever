@@ -61,15 +61,15 @@ local function StaticChecks()
         tostring(GetBuildInfo and select(4, GetBuildInfo())), tostring(GetLocale and GetLocale()), tostring(ns.ActiveLanguage())))
     local calls = {}
     for _, name in ipairs({ "C_CombatLog.GetCurrentEventInfo", "CombatLogGetCurrentEventInfo", "C_CombatLog.IsCombatLogRestricted",
-        "C_Secrets.ShouldUnitComparisonBeSecret", "C_Secrets.ShouldUnitIdentityBeSecret", "UnitIsUnit", "UnitCanAttack",
+        "RegisterEventCallback", "C_EventUtils.IsCallbackEvent", "C_Secrets.ShouldUnitComparisonBeSecret", "C_Secrets.ShouldUnitIdentityBeSecret", "UnitIsUnit", "UnitCanAttack",
         "GetPlayerInfoByGUID", "GetGuildInfo", "NameUtil.FormatUnitNameForDisplay", "TooltipDataProcessor.AddTooltipPostCall",
         "PlaySound", "SetCVar", "issecretvalue", "bit.band" }) do
         calls[#calls + 1] = name .. "=" .. (Exists(name) and "yes" or "no")
     end
     Log("calls: " .. table.concat(calls, " "))
     local s, a = ns.Combat.stats, ns.Alert.stats
-    Log(string.format("combat log: restricted now %s; since login %d events, %d with an enemy player, %d hidden by the game, %d recorded",
-        tostring(ns.Combat.Restricted()), s.events, s.enemy, s.hidden, s.recorded))
+    Log(string.format("combat log: listening by %s; restricted now %s; since login %d events, %d with an enemy player, %d hidden by the game, %d recorded",
+        tostring(ns.Combat.registered), tostring(ns.Combat.Restricted()), s.events, s.enemy, s.hidden, s.recorded))
     local cvar = type(GetCVar) == "function" and GetCVar("nameplateShowEnemies") or "?"
     Log(string.format("warning: on %s; enemy nameplates setting %s, %d nameplates on screen; since login %d checks, %d hidden by the game, %d warnings",
         tostring(ns.db.alert), tostring(cvar), Plates(), a.checks, a.hidden, a.warnings))
