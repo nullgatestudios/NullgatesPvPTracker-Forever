@@ -6,7 +6,7 @@
 
 ## Features
 
-- **Remembers every enemy player you fight**: who attacked you, who you attacked, who killed you (and with what) and who you killed. It records their class and race, their level and guild when you see them, the zone, and when you last fought.
+- **Remembers every enemy player you fight**: who attacked you, who you attacked, who killed you and who you killed. It records their class and race, their level and guild when you see them, the zone, and when you last fought.
 - **A warning when an enemy player targets you**: a message in the middle of your screen with their name, level and class, plus a sound. The warning is stronger for players marked **KOS** or who attacked or killed you before.
 - **One window to look them up** (`/npvp`): tabs for **Everyone**, **Attacked you**, **You attacked** and **Kills**, sortable columns, and filters for class, level, KOS and a search box.
 - **Kill on sight and notes**: right-click a player to mark them KOS, add a note, copy their name or remove them.
@@ -18,8 +18,8 @@
 
 ## How It Works
 
-1. **Fight.** The game's combat log names everyone who hits or debuffs you, and everyone you hit. The addon keeps only enemy players: mobs, your own side and duels are ignored.
-2. **See them.** Level and guild come from seeing a player: your target, mouseover or their nameplate.
+1. **Fight.** WoW: Forever doesn't let addons read the combat log, so the addon works fights out from what it can see. An enemy player **attacked you** when you take damage while they're targeting you. You **attacked them** when they're your target and take damage while you're attacking. A death within 10 seconds of an attack counts as a kill. Mobs, your own side and duels are ignored.
+2. **See them.** Name, level, class and guild come from seeing a player: your target, mouseover or their nameplate.
 3. **Get warned.** Twice a second the addon checks what nearby enemy players are targeting. If one has just targeted you, you're warned once, then not again about that player for 30 seconds (you can change this).
 
 Battlegrounds and arenas aren't recorded or warned about by default, since everyone there is fighting you anyway. Both have a setting.
@@ -67,6 +67,7 @@ Translations are machine-assisted. Corrections are welcome.
 
 ## Good to Know
 
+- **Attackers you can't see may be missed.** Since the combat log is closed to addons, an attacker only counts while the addon can see them targeting you. Someone who hits you from out of sight, or a stealthed rogue's opener, may not be recorded.
 - **The warning only sees enemies on your screen.** The game only lets addons check what an enemy is targeting when it shows that enemy to you: their nameplate, your target, focus or mouseover. Turn on enemy nameplates (there's a button in the settings) so the addon can see enemies around you. Enemies too far away, or stealthed, can't be detected.
 - **The game can hide things.** WoW: Forever sometimes hides who an enemy is targeting, or their name, from addons. Then the addon doesn't guess: it skips that enemy, or warns without a name.
 - **It only reads what the game gives addons.** It doesn't target, attack or do anything for you.

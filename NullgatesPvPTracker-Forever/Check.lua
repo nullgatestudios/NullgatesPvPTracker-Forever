@@ -60,16 +60,16 @@ local function StaticChecks()
         tostring(GetBuildInfo and select(1, GetBuildInfo())), tostring(GetBuildInfo and select(2, GetBuildInfo())),
         tostring(GetBuildInfo and select(4, GetBuildInfo())), tostring(GetLocale and GetLocale()), tostring(ns.ActiveLanguage())))
     local calls = {}
-    for _, name in ipairs({ "C_CombatLog.GetCurrentEventInfo", "CombatLogGetCurrentEventInfo", "C_CombatLog.IsCombatLogRestricted",
-        "RegisterEventCallback", "C_EventUtils.IsCallbackEvent", "C_Secrets.ShouldUnitComparisonBeSecret", "C_Secrets.ShouldUnitIdentityBeSecret", "UnitIsUnit", "UnitCanAttack",
+    for _, name in ipairs({ "UnitFactionGroup", "UnitIsDeadOrGhost",
+        "C_Secrets.ShouldUnitComparisonBeSecret", "C_Secrets.ShouldUnitIdentityBeSecret", "UnitIsUnit", "UnitCanAttack",
         "GetPlayerInfoByGUID", "GetGuildInfo", "NameUtil.FormatUnitNameForDisplay", "TooltipDataProcessor.AddTooltipPostCall",
         "PlaySound", "SetCVar", "issecretvalue", "bit.band" }) do
         calls[#calls + 1] = name .. "=" .. (Exists(name) and "yes" or "no")
     end
     Log("calls: " .. table.concat(calls, " "))
     local s, a = ns.Combat.stats, ns.Alert.stats
-    Log(string.format("combat log: listening by %s; restricted now %s; since login %d events, %d with an enemy player, %d hidden by the game, %d recorded",
-        tostring(ns.Combat.registered), tostring(ns.Combat.Restricted()), s.events, s.enemy, s.hidden, s.recorded))
+    Log(string.format("fights (no combat log in Forever): since login you were hurt %d times, your target %d times; %d fights and %d deaths recorded",
+        s.hurt, s.targetHurt, s.recorded, s.kills))
     local cvar = type(GetCVar) == "function" and GetCVar("nameplateShowEnemies") or "?"
     Log(string.format("warning: on %s; enemy nameplates setting %s, %d nameplates on screen; since login %d checks, %d hidden by the game, %d warnings",
         tostring(ns.db.alert), tostring(cvar), Plates(), a.checks, a.hidden, a.warnings))

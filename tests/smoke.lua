@@ -96,22 +96,14 @@ function UnitRace(unit) return U(unit) and U(unit).race or nil end
 function UnitGUID(unit) return U(unit) and U(unit).guid or nil end
 function UnitCanAttack(_, unit) return U(unit) ~= nil and U(unit).enemy == true end
 function UnitIsUnit(a, b) return U(a) ~= nil and U(a) == U(b) end
-function UnitFactionGroup() return "Alliance" end
+function UnitFactionGroup(unit) local u = U(unit); return u and (u.faction or (u.enemy and "Horde" or "Alliance")) end
+function UnitIsDeadOrGhost(unit) return U(unit) ~= nil and U(unit).dead == true end
 function GetGuildInfo(unit) return U(unit) and U(unit).guild or nil end
 function IsInInstance() return false, "none" end
 function GetRealZoneText() return "Hillsbrad Foothills" end
 function Ambiguate(name) return (name:gsub("%-.*$", "")) end
 local guids = { ["Player-Stabby"] = { "Rogue", "ROGUE", "Undead", "Scourge" }, ["Player-Moo"] = { "Druid", "DRUID", "Tauren", "Tauren" } }
 function GetPlayerInfoByGUID(guid) local g = guids[guid]; if g then return g[1], g[2], g[3], g[4], 2, "x", "" end end
-
--- The combat log: the current event.
-local current = {}
-C_CombatLog = { GetCurrentEventInfo = function() return unpack(current) end, IsCombatLogRestricted = function() return false end }
-unpack = unpack or table.unpack
-
--- In Forever the combat log is a callback event: frames can't register it, only RegisterEventCallback.
-local callbacks = {}
-function RegisterEventCallback(event, fn) callbacks[event] = fn end
 
 -- The tooltip processor.
 local postCalls = {}
@@ -135,33 +127,56 @@ local db = NullgatesPvPTrackerDB
 OK(type(db) == "table" and db.alert == true and db.keepDays == 90 and db.filters.view == "all", "saved data gets its defaults")
 OK(SLASH_NULLGATESPVPTRACKER1 == "/npvp" and SLASH_NULLGATESPVPTRACKER2 == "/pvptracker", "slash commands /npvp and /pvptracker")
 OK(_G["BINDING_NAME_NULLGATESPVPTRACKER_TOGGLE"] ~= nil, "the window key binding has a name")
-OK(callbacks.COMBAT_LOG_EVENT_UNFILTERED and not core.events.COMBAT_LOG_EVENT_UNFILTERED and core.events.UNIT_TARGET and core.events.NAME_PLATE_UNIT_ADDED, "the combat log and targets are listened to")
+OK(core.events.UNIT_COMBAT and core.events.UNIT_TARGET and core.events.NAME_PLATE_UNIT_ADDED and not core.events.COMBAT_LOG_EVENT_UNFILTERED,
+    "damage and targets are listened to (Forever keeps the combat log from addons)")
 Fire("PLAYER_LOGIN")
 OK(postCalls[2] ~= nil, "the unit tooltip is hooked")
 
--- --- Fights from the combat log ----------------------------------------------------------
-local HOSTILE_PLAYER, ME = 0x400 + 0x40, 0x400 + 0x1
-local function CombatLog(...)
-    current = { 0, ... }
-    callbacks.COMBAT_LOG_EVENT_UNFILTERED(nil)
-end
-CombatLog("SPELL_DAMAGE", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 1752, "Sinister Strike", 1, 120, 0)
-CombatLog("SWING_DAMAGE", false, "Player-Me", "Me", ME, 0, "Player-Moo", "Moo", HOSTILE_PLAYER, 0, 40, 0)
+-- --- Fights (no combat log: damage, targets and your attacks) ------------------------------
 local History = ns.History
-local stabby = History.Get("Player-Stabby")
-OK(stabby and stabby.attackedMe == 1 and History.Get("Player-Moo").iAttacked == 1, "fights are recorded from the combat log")
-OK(db.players["Player-Stabby"] == stabby, "and saved for every character")
-clock, wall = clock + 200, wall + 200 -- a new fight
-CombatLog("SPELL_DAMAGE", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 1752, "Sinister Strike", 1, 50, 0)
-Fire("PLAYER_DEAD")
-OK(stabby.killedMe == 1 and stabby.killedBy == "Sinister Strike", "dying right after their hit: their kill")
-
--- --- The targeting warning --------------------------------------------------------------
 units.nameplate1 = { name = "Stabby", level = 58, class = "ROGUE", race = "Undead", guid = "Player-Stabby", enemy = true, guild = "Shadows" }
 Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
-OK(stabby.level == 58 and stabby.guild == "Shadows", "a nameplate fills in level and guild")
+Fire("UNIT_COMBAT", "player", "WOUND", "", 120, 1)
+OK(History.Count() == 0, "hurt while no enemy player targets you (a mob): nothing recorded")
+targets.nameplate1 = "player"
+Fire("UNIT_COMBAT", "player", "WOUND", "", 120, 1)
+local stabby = History.Get("Player-Stabby")
+OK(stabby and stabby.attackedMe == 1 and stabby.level == 58 and stabby.guild == "Shadows" and stabby.zone == "Hillsbrad Foothills",
+    "hurt while an enemy player targets you: they attacked you, with level, guild and zone")
+OK(db.players["Player-Stabby"] == stabby, "and saved for every character")
+-- You attack your target.
+units.target = { name = "Moo", level = 50, class = "DRUID", race = "Tauren", guid = "Player-Moo", enemy = true }
+Fire("UNIT_COMBAT", "target", "WOUND", "", 40, 1)
+OK(History.Get("Player-Moo") == nil, "your target hurt while you aren't attacking (someone else): not yours")
+Fire("PLAYER_ENTER_COMBAT")
+Fire("UNIT_COMBAT", "target", "WOUND", "", 40, 1)
+local moo = History.Get("Player-Moo")
+OK(moo and moo.iAttacked == 1, "auto-attacking and your target is hurt: you attacked them")
+Fire("PLAYER_LEAVE_COMBAT")
+units.target.dead = true
+Fire("UNIT_HEALTH", "target")
+OK(moo.iKilled == 1, "your target dies right after your attack: your kill")
+Fire("UNIT_FLAGS", "target")
+OK(moo.iKilled == 1, "one kill per death")
+units.target = { name = "Twin", level = 60, class = "MAGE", guid = "Player-Twin", enemy = false, faction = "Alliance" }
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 133)
+Fire("UNIT_COMBAT", "target", "WOUND", "", 40, 1)
+OK(History.Get("Player-Twin") == nil, "a friendly target: not recorded")
+units.target = { name = "Duelist", level = 60, class = "WARRIOR", guid = "Player-Duelist", enemy = true, faction = "Alliance" }
+Fire("UNIT_COMBAT", "target", "WOUND", "", 40, 1)
+OK(History.Get("Player-Duelist") == nil, "your own faction (a duel): not recorded")
+units.target = nil
+-- They kill you.
+clock, wall = clock + 200, wall + 200
+Fire("UNIT_COMBAT", "player", "WOUND", "", 50, 1)
+Fire("PLAYER_DEAD")
+OK(stabby.killedMe == 1 and stabby.attackedMe == 2, "you die right after their attack: their kill (a new fight)")
+targets.nameplate1 = nil
+
+-- --- The targeting warning --------------------------------------------------------------
+Tick(31)
 local alert = NullgatesPvPTrackerAlert
-OK(not alert or not alert.shown, "not targeting you: no warning")
+if alert then alert:Hide() end
 targets.nameplate1 = "player"
 Fire("UNIT_TARGET", "nameplate1")
 alert = NullgatesPvPTrackerAlert
@@ -273,8 +288,8 @@ do -- the report window every Nullgate addon shares
     OK(w and w.text and w.text:find("Addon: pvp-tracker\nNullgate's PvP Tracker - Forever ", 1, true) == 1, "the report starts with the addon's slug and name")
 end
 local text = table.concat(db.check or {}, "\n")
-OK(text:find("C_CombatLog.GetCurrentEventInfo=yes", 1, true) ~= nil, "check reports which calls exist")
-OK(text:find("listening by callback", 1, true) and text:find("restricted now false", 1, true) and text:find("with an enemy player", 1, true), "check reports what the combat log gave")
+OK(text:find("UnitIsUnit=yes", 1, true) ~= nil, "check reports which calls exist")
+OK(text:find("no combat log in Forever", 1, true) and text:find("fights and", 1, true), "check reports what fights were seen")
 OK(text:find("enemy nameplates setting 1", 1, true) ~= nil, "check reports the nameplate setting")
 OK(NullgatesPvPTrackerCheck and NullgatesPvPTrackerCheck.shown, "the check window opens")
 

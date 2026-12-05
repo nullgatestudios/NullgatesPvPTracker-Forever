@@ -2,6 +2,26 @@
 
 All notable changes to **Nullgate's PvP Tracker - Forever** are documented below.
 
+## [1.0.0-beta.3] - 2026-12-05
+
+### Changed
+
+- **Fights are worked out without the combat log.** WoW: Forever doesn't let addons read the combat log at all, and beta.2's attempt caused a "blocked" error. The addon now records:
+  - **Attacked you**: you take damage while an enemy player is targeting you.
+  - **You attacked**: your target is an enemy player, you're attacking (auto-attack on, or you just cast a spell) and your target takes damage.
+  - **Killed you**: you die within 10 seconds of an enemy player's attack.
+  - **You killed**: your target dies within 10 seconds of your attack.
+
+### Fixed
+
+- No more "AddOn tried to call the protected function" error at login.
+
+### Good to know
+
+- An attacker is only noticed while the addon can see them targeting you, so turn on enemy nameplates. Someone who attacks you while you can't see them (too far away, or stealthed until they open on you) may be missed.
+- If a mob and an enemy player hit you at the same time, the hit is counted for the player.
+- "You killed" means your target died soon after you attacked them, even if someone else landed the last blow. The ability that killed you can't be known any more.
+
 ## [1.0.0-beta.2] - 2026-12-05
 
 ### Fixed

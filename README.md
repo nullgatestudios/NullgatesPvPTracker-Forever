@@ -1,6 +1,6 @@
 # Nullgate's PvP Tracker - Forever
 
-> **Status: beta** (1.0.0-beta.2). Not yet tested in the real client. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: beta** (1.0.0-beta.3). Not yet tested in the real client. See [CHANGELOG.md](CHANGELOG.md).
 
 **Nullgate's PvP Tracker** is a PvP addon for **World of Warcraft: Forever**. It remembers every enemy player you fight (who attacked you, who you attacked, kills either way) and warns you when an enemy player targets you.
 
@@ -8,7 +8,7 @@
 
 ## How It Works
 
-1. **The combat log** (`COMBAT_LOG_EVENT_UNFILTERED`, read with `C_CombatLog.GetCurrentEventInfo` or `CombatLogGetCurrentEventInfo`): every damage, miss, interrupt or debuff between you (or your pet) and a unit flagged as a hostile player is a hit. Hits less than 2 minutes apart are one fight. An overkill hit on you, or your death within 10 seconds of an enemy player's hit, is their kill; `PARTY_KILL` by you is yours. Players of your own faction (by race, from `GetPlayerInfoByGUID`) are skipped unless the setting is on: they only fight you in duels and arenas. Battlegrounds and arenas (`IsInInstance`) only with the setting.
+1. **No combat log.** Forever keeps the combat log from addons (`COMBAT_LOG_EVENT_UNFILTERED` is a callback event, and `RegisterEventCallback` for it is forbidden). Fights are worked out instead (`Combat.lua`): `UNIT_COMBAT` on the player while enemy players are seen targeting you (the warning's scan) = they attacked you; `UNIT_COMBAT` on your target (an enemy player) while you're auto-attacking (`PLAYER_ENTER_COMBAT`, `START_AUTOREPEAT_SPELL`) or within 3 s of your cast (`UNIT_SPELLCAST_SUCCEEDED`) = you attacked them. `PLAYER_DEAD` within 10 s of an enemy's attack is their kill; your target dying (`UNIT_HEALTH`, `UNIT_FLAGS`) within 10 s of your attack is yours. Hits less than 2 minutes apart are one fight. Players of your own faction (`UnitFactionGroup`) are skipped unless the setting is on. Battlegrounds and arenas (`IsInInstance`) only with the setting.
 2. **Players are keyed by GUID**, so names in different formats (combat log, nameplates) match. Level and guild come from units you see (target, focus, mouseover, nameplates).
 3. **The warning**: on `UNIT_TARGET`, nameplate and target events, and twice a second, every enemy player on a nameplate, your target, focus and mouseover is checked with `UnitIsUnit(unit .. "target", "player")`. When `C_Secrets.ShouldUnitComparisonBeSecret` says the answer would be hidden, the unit is skipped; when `ShouldUnitIdentityBeSecret` hides the name, the warning has no name. One warning each time a player starts targeting you, then a cooldown (30 s by default).
 4. **The tooltip** (`TooltipDataProcessor.AddTooltipPostCall`, or `OnTooltipSetUnit` on older clients) adds your history with that player.
@@ -23,7 +23,7 @@ Every outside value goes through `Safe.lua` first: Forever can return secret val
 | `Safe.lua` | Guards for Forever's secret values. |
 | `Data.lua` | Classes, race factions, class names and colours. |
 | `History.lua` | The history: fights, kills, KOS, notes, pruning, filters and sorting (no game calls; `tests/run.lua`). |
-| `Combat.lua` | Reads the combat log into the history. |
+| `Combat.lua` | Works out fights and kills from damage, targets and your attacks. |
 | `Seen.lua` | Level, guild and race from units you can see. |
 | `Alert.lua` | The warning when an enemy player targets you. |
 | `Tooltip.lua` | The tooltip lines. |

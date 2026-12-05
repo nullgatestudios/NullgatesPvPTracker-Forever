@@ -1,5 +1,5 @@
 -- Nullgate's PvP Tracker: tests for the history (fights, kills, KOS, notes, pruning, filters and
--- sorting) and the combat log reader. Run from the repository root:  lua tests/run.lua   (Lua 5.1 or newer)
+-- sorting). Fights are tested in tests/smoke.lua. Run from the repository root:  lua tests/run.lua   (Lua 5.1 or newer)
 
 local source = debug.getinfo(1, "S").source or ""
 local script = source:match("^@(.*)$") or "tests/run.lua"
@@ -36,7 +36,6 @@ local function Load(file) assert(loadfile(root .. file), "cannot load " .. file)
 Load("Safe.lua")
 Load("Data.lua")
 Load("History.lua")
-Load("Combat.lua")
 ns.db = { includeOwnFaction = false, trackBattlegrounds = false }
 
 local checks, failures = 0, 0
@@ -48,7 +47,7 @@ local function EQ(got, want, name)
     end
 end
 
-local History, Combat, Data = ns.History, ns.Combat, ns.Data
+local History, Data = ns.History, ns.Data
 local saved = {}
 History.Bind(saved)
 
@@ -110,63 +109,6 @@ EQ(View({ view = "all", classes = { MAGE = true } }), "Quiet", "a class filter")
 EQ(View({ view = "all", levels = "55+" }), "Moo,Stabby", "a level filter keeps unknown levels")
 EQ(View({ view = "all", text = "flight" }), "Stabby", "search finds notes")
 EQ(Names(History.Sort(History.All(), { { key = "last", desc = true } })), "Quiet,Stabby,Moo", "sort by last fought, newest first")
-
--- --- The combat log ------------------------------------------------------------------------
-History.Clear()
-local HOSTILE_PLAYER = 0x400 + 0x40
-local FRIENDLY_PLAYER = 0x400 + 0x10
-local ME = 0x400 + 0x1
-local MY_PET = 0x1000 + 0x1
-local function Log(now, ...) Combat.Handle(now, now, 0, ...) end
-Log(5000, "SPELL_DAMAGE", false, "Player-Stabby", "Stabby-Realm", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0,
-    1752, "Sinister Strike", 1, 120, 0)
-local stabby = History.Get("Player-Stabby")
-EQ(stabby and stabby.attackedMe == 1 and stabby.damageIn == 120, true, "an enemy player's hit on you is recorded")
-EQ(stabby.name == "Stabby" and stabby.class == "ROGUE" and stabby.zone == "Hillsbrad Foothills", true, "with name, class and zone")
-Log(5001, "SWING_DAMAGE", false, "Player-Me", "Me", ME, 0, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, 80, 0)
-EQ(stabby.iAttacked == 1 and stabby.damageOut == 80, true, "your hit on them too")
-Log(5002, "SPELL_DAMAGE", false, "Pet-1", "Wolf", MY_PET, 0, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, 17253, "Bite", 1, 40, 0)
-EQ(stabby.damageOut, 120, "and your pet's")
-Log(5003, "SPELL_AURA_APPLIED", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 1, "Deadly Poison", 8, "DEBUFF")
-Log(5004, "SPELL_AURA_APPLIED", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 1, "Odd buff", 8, "BUFF")
-EQ(stabby.attackedMe, 1, "a debuff is part of the same fight; a buff isn't counted")
-Log(5005, "SWING_DAMAGE", false, "Creature-1", "Boar", 0xa48, 0, "Player-Me", "Me", ME, 0, 30, 0)
-Log(5006, "SWING_DAMAGE", false, "Player-Friend", "Pal", FRIENDLY_PLAYER, 0, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, 30, 0)
-EQ(History.Count(), 1, "mobs and other people's fights are ignored")
-Log(5007, "SWING_DAMAGE", false, "Player-Duelist", "Duelist", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 30, 0)
-EQ(History.Get("Player-Duelist"), nil, "players of your own faction (duels) are ignored")
-ns.db.includeOwnFaction = true
-Log(5008, "SWING_DAMAGE", false, "Player-Duelist", "Duelist", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 30, 0)
-EQ(History.Get("Player-Duelist") ~= nil, true, "unless the setting is on")
-ns.db.includeOwnFaction = false
-inside, instanceKind = true, "pvp"
-Log(5009, "SWING_DAMAGE", false, "Player-Moo", "Moo", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 30, 0)
-EQ(History.Get("Player-Moo"), nil, "battlegrounds aren't recorded by default")
-ns.db.trackBattlegrounds = true
-Log(5010, "SWING_DAMAGE", false, "Player-Moo", "Moo", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 30, 0)
-EQ(History.Get("Player-Moo") ~= nil, true, "unless the setting is on")
-inside, instanceKind = false, "none"
-
--- Kills.
-Log(5020, "SPELL_DAMAGE", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 2098, "Eviscerate", 1, 900, 150)
-EQ(stabby.killedMe == 1 and stabby.killedBy == "Eviscerate", true, "an overkill hit on you is their kill")
-Combat.PlayerDied(5020.5, 5020)
-EQ(stabby.killedMe, 1, "and your death right after isn't counted twice")
-Log(5100, "SPELL_DAMAGE", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 1752, "Sinister Strike", 1, 50, 0)
-Combat.PlayerDied(5105, 5105)
-EQ(stabby.killedMe == 2 and stabby.killedBy == "Sinister Strike", true, "dying a few seconds after their hit: their kill")
-Combat.PlayerDied(5300, 5300)
-EQ(stabby.killedMe, 2, "dying long after: not theirs")
-Log(5400, "PARTY_KILL", false, "Player-Me", "Me", ME, 0, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0)
-EQ(stabby.iKilled, 1, "your killing blow")
-
--- Hidden values are skipped, not recorded.
-local real = issecretvalue
-issecretvalue = function(v) return v == "Player-Stabby" end
-local before = stabby.damageIn
-Log(5500, "SWING_DAMAGE", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 30, 0)
-EQ(stabby.damageIn == before and Combat.stats.hidden == 1, true, "an event the game hides is skipped and counted")
-issecretvalue = real
 
 print(string.format("%d checks, %d failure(s)", checks, failures))
 if failures > 0 then os.exit(1) end

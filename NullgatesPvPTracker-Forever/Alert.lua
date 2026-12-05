@@ -5,7 +5,7 @@
 local _, ns = ...
 
 local L = ns.L
-local Safe, Data, Seen = ns.Safe, ns.Data, ns.Seen
+local Safe, Data, Seen, Combat = ns.Safe, ns.Data, ns.Seen, ns.Combat
 
 local Alert = {}
 ns.Alert = Alert
@@ -13,7 +13,8 @@ ns.Alert = Alert
 Alert.SHOW_SECONDS = 4
 local FIXED = { "target", "focus", "mouseover" }
 local plates = {}     -- [unit] = true for nameplates on screen
-local targeting = {}  -- [player key] = true while they target you (one warning per time they target you)
+local targeting = {}  -- [player key] = { info, at }: enemy players targeting you, and when that was last seen
+Alert.FRESH = 2       -- seconds a "targeting you" reading stays true without being seen again
 local warnedAt = {}   -- [player key] = GetTime() of the last warning
 local frame, text, shownAt
 
@@ -43,7 +44,7 @@ local function Wanted()
 end
 
 -- Whether the unit is an enemy player whose target is you. Returns targetingYou (true, false or
--- nil when it can't be known) and the unit's player info.
+-- nil when it can't be known) and the unit's player info (with faction).
 function Alert.Read(unit)
     if not Safe.Bool(UnitExists, unit) or not Safe.Bool(UnitIsPlayer, unit) then return false end
     if not Safe.Bool(UnitCanAttack, "player", unit) then return false end
@@ -51,13 +52,21 @@ function Alert.Read(unit)
     if Safe.Hidden("ShouldUnitComparisonBeSecret", theirTarget, "player") then return nil end
     local same = Safe.Bool(UnitIsUnit, theirTarget, "player")
     if same == nil then return nil end
-    return same, Seen.Info(unit)
+    return same, Combat.EnemyAt(unit)
 end
 
--- Checks one unit; shows the warning when an enemy player has just started targeting you.
--- Returns true when a warning was shown.
+-- The enemy players targeting you right now: { { info, at }, ... } (only those whose name is known).
+function Alert.Targeters(now)
+    local list = {}
+    for _, t in pairs(targeting) do
+        if t.info and now - t.at <= Alert.FRESH then list[#list + 1] = t end
+    end
+    return list
+end
+
+-- Checks one unit: notes whether it's an enemy player targeting you (the fights need that even with
+-- the warning off), and shows the warning when they've just started. Returns true when warned.
 function Alert.Check(unit, now)
-    if not Wanted() then return false end
     Alert.stats.checks = Alert.stats.checks + 1
     local yes, info = Alert.Read(unit)
     if yes == nil then
@@ -72,8 +81,9 @@ function Alert.Check(unit, now)
         targeting[key] = nil
         return false
     end
-    if targeting[key] then return false end
-    targeting[key] = true
+    local already = targeting[key] and now - targeting[key].at <= Alert.FRESH
+    targeting[key] = { info = info, at = now }
+    if already or not Wanted() then return false end
     local cooldown = ns.db.alertCooldown or 30
     if warnedAt[key] and now - warnedAt[key] < cooldown then return false end
     warnedAt[key] = now
