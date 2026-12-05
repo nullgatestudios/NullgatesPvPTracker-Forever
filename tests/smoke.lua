@@ -1,0 +1,278 @@
+-- Nullgate's PvP Tracker: smoke test of the whole addon with stand-in game API.
+-- Loads the files in .toc order, logs in, fights through the combat log, drives the targeting
+-- warning (nameplates, hidden answers, cooldowns), the tooltip, the window and its menu, the
+-- settings and /npvp check.
+-- Run from the repository root:  lua tests/smoke.lua
+
+local source = debug.getinfo(1, "S").source or ""
+local script = source:match("^@(.*)$") or "tests/smoke.lua"
+local scriptDir = script:match("^(.*)[/\\][^/\\]*$") or "."
+local repo = scriptDir:match("^(.*)[/\\][^/\\]*$") or "."
+local folder = "NullgatesPvPTracker-Forever"
+local root = repo .. "/" .. folder .. "/"
+local write = io.write
+
+local checks, failures = 0, 0
+local function OK(cond, name)
+    checks = checks + 1
+    if not cond then failures = failures + 1; write("FAIL " .. name .. "\n") end
+end
+
+-- --- Stand-in game API ----------------------------------------------------------
+local frames, printed = {}, {}
+local function NewFrame(kind, name, parent, template)
+    local f = { kind = kind, name = name, template = template, scripts = {}, events = {}, shown = false }
+    -- Unknown methods (capitalized) are no-ops; unset fields are nil, like real frames
+    setmetatable(f, { __index = function(_, key) if type(key) == "string" and key:match("^%u") then return function() return nil end end end })
+    function f:SetScript(k, fn) self.scripts[k] = fn end
+    function f:GetScript(k) return self.scripts[k] end
+    function f:HookScript(k, fn) local old = self.scripts[k]; self.scripts[k] = function(...) if old then old(...) end fn(...) end end
+    function f:RegisterEvent(e) self.events[e] = true end
+    function f:Show() self.shown = true end
+    function f:Hide() self.shown = false end
+    function f:SetShown(v) self.shown = v and true or false end
+    function f:IsShown() return self.shown end
+    function f:SetText(t) self.text = t end
+    function f:GetText() return self.text end
+    function f:SetChecked(v) self.checked = v and true or false end
+    function f:GetChecked() return self.checked end
+    function f:SetAlpha(a) self.alpha = a end
+    function f:CreateFontString() return NewFrame("FontString") end
+    function f:CreateTexture() return NewFrame("Texture") end
+    frames[#frames + 1] = f
+    if name then _G[name] = f end
+    return f
+end
+CreateFrame = NewFrame
+SlashCmdList = {}
+UISpecialFrames = {}
+UIParent = NewFrame("Frame", "UIParent")
+function UIParent:GetEffectiveScale() return 1 end
+GameTooltip = NewFrame("GameTooltip", "GameTooltip")
+RAID_CLASS_COLORS = { ROGUE = { r = 1, g = 0.96, b = 0.41 }, MAGE = { r = 0.41, g = 0.8, b = 0.94 } }
+LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue", PRIEST = "Priest",
+    SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
+print = function(text) printed[#printed + 1] = tostring(text) end
+date = os.date
+function GetCursorPosition() return 100, 100 end
+function GetBuildInfo() return "1.60.1", "71139", "Nov 2026", 16001 end
+function GetLocale() return "enUS" end
+function InCombatLockdown() return false end
+local cvars = { nameplateShowEnemies = "0" }
+function GetCVar(k) return cvars[k] end
+function SetCVar(k, v) cvars[k] = v end
+local sounds = {}
+function PlaySound(id) sounds[#sounds + 1] = id end
+SOUNDKIT = { RAID_WARNING = 8959, READY_CHECK = 8960 }
+local function band(a, b)
+    local result, bitValue = 0, 1
+    while a > 0 and b > 0 do
+        if a % 2 == 1 and b % 2 == 1 then result = result + bitValue end
+        a, b, bitValue = math.floor(a / 2), math.floor(b / 2), bitValue * 2
+    end
+    return result
+end
+bit = { band = band }
+
+local clock, wall = 1000, 1700000000
+function GetTime() return clock end
+time = function() return wall end
+C_Timer = { After = function() end }
+
+-- Units: you, and enemies on nameplates. targets[unit] = the unit token it targets.
+local units = { player = { name = "Me", level = 60, class = "MAGE", race = "Human", guid = "Player-Me" } }
+local targets = {}
+local function U(unit)
+    local base = unit:match("^(.-)target$")
+    if base and base ~= "" then return units[targets[base] or ""] end
+    return units[unit]
+end
+function UnitExists(unit) return U(unit) ~= nil end
+function UnitIsPlayer(unit) return U(unit) ~= nil end
+function UnitName(unit) return U(unit) and U(unit).name or nil end
+function UnitLevel(unit) return U(unit) and U(unit).level or 0 end
+function UnitClass(unit) local u = U(unit); return u and u.class, u and u.class end
+function UnitRace(unit) return U(unit) and U(unit).race or nil end
+function UnitGUID(unit) return U(unit) and U(unit).guid or nil end
+function UnitCanAttack(_, unit) return U(unit) ~= nil and U(unit).enemy == true end
+function UnitIsUnit(a, b) return U(a) ~= nil and U(a) == U(b) end
+function UnitFactionGroup() return "Alliance" end
+function GetGuildInfo(unit) return U(unit) and U(unit).guild or nil end
+function IsInInstance() return false, "none" end
+function GetRealZoneText() return "Hillsbrad Foothills" end
+function Ambiguate(name) return (name:gsub("%-.*$", "")) end
+local guids = { ["Player-Stabby"] = { "Rogue", "ROGUE", "Undead", "Scourge" }, ["Player-Moo"] = { "Druid", "DRUID", "Tauren", "Tauren" } }
+function GetPlayerInfoByGUID(guid) local g = guids[guid]; if g then return g[1], g[2], g[3], g[4], 2, "x", "" end end
+
+-- The combat log: the current event.
+local current = {}
+C_CombatLog = { GetCurrentEventInfo = function() return unpack(current) end, IsCombatLogRestricted = function() return false end }
+unpack = unpack or table.unpack
+
+-- The tooltip processor.
+local postCalls = {}
+Enum = { TooltipDataType = { Unit = 2 } }
+TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) postCalls[kind] = fn end }
+
+-- --- Load the files in .toc order -----------------------------------------------
+local ns = {}
+local toc = assert(io.open(root .. folder .. ".toc", "r")):read("*a")
+for line in toc:gmatch("[^\r\n]+") do
+    if not line:match("^##") and line:match("%.lua$") then
+        assert(loadfile(root .. line:gsub("\\", "/")))(folder, ns)
+    end
+end
+local core
+for _, f in ipairs(frames) do if f.events.PLAYER_LOGIN then core = f end end
+local function Fire(event, ...) core.scripts.OnEvent(core, event, ...) end
+local function Tick(seconds) clock = clock + seconds; wall = wall + seconds; core.scripts.OnUpdate(core, 0.6) end
+Fire("ADDON_LOADED", folder)
+local db = NullgatesPvPTrackerDB
+OK(type(db) == "table" and db.alert == true and db.keepDays == 90 and db.filters.view == "all", "saved data gets its defaults")
+OK(SLASH_NULLGATESPVPTRACKER1 == "/npvp" and SLASH_NULLGATESPVPTRACKER2 == "/pvptracker", "slash commands /npvp and /pvptracker")
+OK(_G["BINDING_NAME_NULLGATESPVPTRACKER_TOGGLE"] ~= nil, "the window key binding has a name")
+OK(core.events.COMBAT_LOG_EVENT_UNFILTERED and core.events.UNIT_TARGET and core.events.NAME_PLATE_UNIT_ADDED, "the combat log and targets are listened to")
+Fire("PLAYER_LOGIN")
+OK(postCalls[2] ~= nil, "the unit tooltip is hooked")
+
+-- --- Fights from the combat log ----------------------------------------------------------
+local HOSTILE_PLAYER, ME = 0x400 + 0x40, 0x400 + 0x1
+local function CombatLog(...)
+    current = { 0, ... }
+    Fire("COMBAT_LOG_EVENT_UNFILTERED")
+end
+CombatLog("SPELL_DAMAGE", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 1752, "Sinister Strike", 1, 120, 0)
+CombatLog("SWING_DAMAGE", false, "Player-Me", "Me", ME, 0, "Player-Moo", "Moo", HOSTILE_PLAYER, 0, 40, 0)
+local History = ns.History
+local stabby = History.Get("Player-Stabby")
+OK(stabby and stabby.attackedMe == 1 and History.Get("Player-Moo").iAttacked == 1, "fights are recorded from the combat log")
+OK(db.players["Player-Stabby"] == stabby, "and saved for every character")
+clock, wall = clock + 200, wall + 200 -- a new fight
+CombatLog("SPELL_DAMAGE", false, "Player-Stabby", "Stabby", HOSTILE_PLAYER, 0, "Player-Me", "Me", ME, 0, 1752, "Sinister Strike", 1, 50, 0)
+Fire("PLAYER_DEAD")
+OK(stabby.killedMe == 1 and stabby.killedBy == "Sinister Strike", "dying right after their hit: their kill")
+
+-- --- The targeting warning --------------------------------------------------------------
+units.nameplate1 = { name = "Stabby", level = 58, class = "ROGUE", race = "Undead", guid = "Player-Stabby", enemy = true, guild = "Shadows" }
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+OK(stabby.level == 58 and stabby.guild == "Shadows", "a nameplate fills in level and guild")
+local alert = NullgatesPvPTrackerAlert
+OK(not alert or not alert.shown, "not targeting you: no warning")
+targets.nameplate1 = "player"
+Fire("UNIT_TARGET", "nameplate1")
+alert = NullgatesPvPTrackerAlert
+OK(alert and alert.shown and alert.text.text:find("Stabby", 1, true) and alert.text.text:find("is targeting you!", 1, true),
+    "an enemy targeting you: the warning shows their name")
+OK(alert.text.text:find("killed you 1 times", 1, true) ~= nil, "with what they did to you before")
+OK(sounds[#sounds] == 8959, "and the strong sound for someone who killed you")
+local warnings = ns.Alert.stats.warnings
+Tick(0.5)
+OK(ns.Alert.stats.warnings == warnings, "still targeting you: no second warning")
+targets.nameplate1 = nil
+Tick(0.5)
+targets.nameplate1 = "player"
+Tick(0.5)
+OK(ns.Alert.stats.warnings == warnings, "targeting you again within the cooldown: no warning")
+targets.nameplate1 = nil
+Tick(31)
+targets.nameplate1 = "player"
+Tick(0.5)
+OK(ns.Alert.stats.warnings == warnings + 1, "after the cooldown: warned again")
+
+-- Hidden answers: nothing is guessed.
+units.nameplate2 = { name = "Sneaky", level = 60, class = "ROGUE", guid = "Player-Sneaky", enemy = true }
+targets.nameplate2 = "player"
+C_Secrets = { ShouldUnitComparisonBeSecret = function(a) return a == "nameplate2target" end }
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+OK(ns.Alert.stats.warnings == warnings + 1 and ns.Alert.stats.hidden > 0, "when the game hides who they target, no warning")
+C_Secrets = { ShouldUnitIdentityBeSecret = function(u) return u == "nameplate2" end }
+Fire("UNIT_TARGET", "nameplate2")
+OK(ns.Alert.stats.warnings == warnings + 2 and alert.text.text:find("An enemy player", 1, true), "their name hidden: a warning without a name")
+C_Secrets = nil
+units.nameplate3 = { name = "Friend", level = 60, class = "PRIEST", guid = "Player-Friend", enemy = false }
+targets.nameplate3 = "player"
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
+OK(ns.Alert.stats.warnings == warnings + 2, "a friendly player targeting you: no warning")
+Fire("NAME_PLATE_UNIT_REMOVED", "nameplate2")
+Fire("NAME_PLATE_UNIT_REMOVED", "nameplate3")
+db.alert = false
+units.nameplate4 = { name = "Moo", level = 50, class = "DRUID", guid = "Player-Moo", enemy = true }
+targets.nameplate4 = "player"
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
+OK(ns.Alert.stats.warnings == warnings + 2, "warnings turned off: none")
+db.alert = true
+
+-- --- The tooltip ------------------------------------------------------------------------
+local lines = {}
+GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+GameTooltip.GetUnit = function() return "Stabby", "nameplate1" end
+postCalls[2](GameTooltip)
+local tip = table.concat(lines, "\n")
+OK(tip:find("Attacked you: 2", 1, true) and tip:find("Killed you: 1", 1, true), "an enemy's tooltip shows your history with them")
+lines = {}
+GameTooltip.GetUnit = function() return "Friend", "nameplate3" end
+postCalls[2](GameTooltip)
+OK(#lines == 0, "someone you never fought: nothing added")
+
+-- --- The window -------------------------------------------------------------------------
+SlashCmdList.NULLGATESPVPTRACKER("")
+local window = NullgatesPvPTrackerFrame
+OK(window and window.shown, "/npvp opens the window")
+local rows = {}
+for _, f in ipairs(frames) do if f.cells then rows[#rows + 1] = f end end
+local function RowNames()
+    local out = {}
+    for _, row in ipairs(rows) do if row.shown and row.entry then out[#out + 1] = row.entry.name end end
+    return table.concat(out, ",")
+end
+OK(#rows == 16 and RowNames() == "Stabby,Moo", "the window lists everyone, most recent fight first")
+db.filters.view = "in"
+ns.UI.Refresh()
+OK(RowNames() == "Stabby", "the Attacked you tab")
+db.filters.view = "all"
+local stabbyRow
+for _, row in ipairs(rows) do if row.entry == stabby then stabbyRow = row end end
+OK(stabbyRow.cells.killedMe.text == "1" and stabbyRow.cells.guild.text == "Shadows", "a row shows kills and guild")
+stabbyRow.scripts.OnClick(stabbyRow, "RightButton")
+local menu = NullgatesPvPTrackerMenu
+OK(menu and menu.shown and menu.entry == stabby, "a click opens the menu")
+local function MenuButton(text) for _, b in ipairs(menu.buttons) do if b.text == text then return b end end end
+MenuButton("Mark KOS").scripts.OnClick()
+OK(stabby.kos == true and stabbyRow.cells.name.text:find("KOS", 1, true), "Mark KOS")
+stabbyRow.scripts.OnClick(stabbyRow, "RightButton")
+OK(MenuButton("Remove KOS") ~= nil, "the menu then offers Remove KOS")
+MenuButton("Edit note").scripts.OnClick()
+local edit = NullgatesPvPTrackerEdit
+edit.box:SetText("camps the flight path")
+edit.box.scripts.OnEnterPressed(edit.box)
+OK(stabby.note == "camps the flight path" and not edit.shown, "a note is saved")
+targets.nameplate1 = nil
+Tick(31)
+targets.nameplate1 = "player"
+Tick(0.5)
+OK(alert.text.text:find("KOS", 1, true) == 1 or alert.text.text:find("KOS:", 1, true), "a KOS player's warning says KOS")
+local moo
+for _, row in ipairs(rows) do if row.entry and row.entry.name == "Moo" then moo = row end end
+moo.scripts.OnClick(moo, "RightButton")
+MenuButton("Remove").scripts.OnClick()
+OK(History.Get("Player-Moo") == nil and RowNames() == "Stabby", "Remove forgets a player")
+
+-- --- Settings and /npvp check --------------------------------------------------------------
+SlashCmdList.NULLGATESPVPTRACKER("options")
+OK(NullgatesPvPTrackerOptions and NullgatesPvPTrackerOptions.shown, "/npvp options opens the settings")
+ns.Options.ShowEnemyPlates()
+OK(cvars.nameplateShowEnemies == "1", "the settings can turn on enemy nameplates")
+SlashCmdList.NULLGATESPVPTRACKER("check")
+do -- the report window every Nullgate addon shares
+    local w = NullgateReportWindow
+    OK(w and w.shown and w.url == "https://nullgatestudios.com/report?addon=pvp-tracker", "check opens the shared report window with this addon's link")
+    OK(w and w.text and w.text:find("Addon: pvp-tracker\nNullgate's PvP Tracker - Forever ", 1, true) == 1, "the report starts with the addon's slug and name")
+end
+local text = table.concat(db.check or {}, "\n")
+OK(text:find("C_CombatLog.GetCurrentEventInfo=yes", 1, true) ~= nil, "check reports which calls exist")
+OK(text:find("restricted now false", 1, true) and text:find("with an enemy player", 1, true), "check reports what the combat log gave")
+OK(text:find("enemy nameplates setting 1", 1, true) ~= nil, "check reports the nameplate setting")
+OK(NullgatesPvPTrackerCheck and NullgatesPvPTrackerCheck.shown, "the check window opens")
+
+io.write(string.format("smoke: %d checks, %d failure(s)\n", checks, failures))
+if failures > 0 then os.exit(1) end

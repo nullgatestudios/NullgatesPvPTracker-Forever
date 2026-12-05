@@ -1,0 +1,24 @@
+# Changelog - Nullgate's PvP Tracker (Forever)
+
+All notable changes to **Nullgate's PvP Tracker - Forever** are documented below.
+
+## [1.0.0-beta.1] - 2026-12-05: First Beta
+
+The first test version. Everything below is built and tested outside the game, but not yet in the real client, so please report anything that doesn't work.
+
+### New
+
+- **Remembers every enemy player you fight**: who attacked you, who you attacked, who killed you (and with what) and who you killed, with their class, race, level, guild, zone and when you last fought.
+- **A warning when an enemy player targets you**: their name, level and class in the middle of your screen, with a sound. Stronger for players marked KOS or who attacked or killed you before. Once per player, then a 30-second wait (you can change this).
+- **The window** (`/npvp`): tabs for Everyone, Attacked you, You attacked and Kills, sortable columns, and filters for class, level, KOS and a search box.
+- **Kill on sight and notes**: right-click a player to mark them KOS, add a note, copy their name or remove them.
+- **A line in the tooltip** of enemy players you've fought.
+- **Shared by all your characters.** Players you haven't fought for 90 days are forgotten, unless they're marked KOS or have a note.
+- **Settings** in their own window (`/npvp options`) or inside Nullgate's Addon Config, including a button that turns on enemy nameplates.
+- `/npvp check`: tests what your client lets the addon see (the combat log, and who enemies are targeting), with a bug report window ready to copy.
+
+### Good to know
+
+- The warning only sees enemies the game shows you: their nameplate, your target, focus or mouseover. Turn on enemy nameplates so it can see the enemies around you.
+- WoW: Forever can hide who an enemy is targeting, or their name, from addons. Then the addon skips that enemy, or warns without a name.
+- Battlegrounds and arenas aren't recorded or warned about unless you turn that on. Duels and players of your own faction are ignored.
