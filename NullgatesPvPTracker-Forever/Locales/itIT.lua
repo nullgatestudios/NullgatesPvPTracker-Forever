@@ -84,4 +84,9 @@ ns.RegisterLanguagePack("itIT", "Italiano", {
     ["You killed"] = "Hai ucciso",
     ["You killed: %d"] = "L'hai ucciso: %d",
     ["Zone"] = "Zona",
+    ["Add to KOS"] = "Aggiungi ai KOS",
+    ["Remove from KOS"] = "Rimuovi dai KOS",
+    ["%s is on your KOS list."] = "%s è nella tua lista KOS.",
+    ["%s is off your KOS list."] = "%s non è più nella tua lista KOS.",
+    ["Show a skull over players on your KOS list"] = "Mostra un teschio sopra i giocatori della tua lista KOS",
 })

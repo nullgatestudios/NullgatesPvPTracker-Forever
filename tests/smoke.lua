@@ -105,6 +105,26 @@ function Ambiguate(name) return (name:gsub("%-.*$", "")) end
 local guids = { ["Player-Stabby"] = { "Rogue", "ROGUE", "Undead", "Scourge" }, ["Player-Moo"] = { "Druid", "DRUID", "Tauren", "Tauren" } }
 function GetPlayerInfoByGUID(guid) local g = guids[guid]; if g then return g[1], g[2], g[3], g[4], 2, "x", "" end end
 
+-- Right-click menus: the menus modified, by tag.
+local menus = {}
+Menu = { ModifyMenu = function(tag, fn) menus[tag] = fn end }
+local function OpenMenu(tag, context)
+    local items = {}
+    local root = { CreateDivider = function() end, CreateTitle = function(_, t) items[#items + 1] = { title = t } end,
+        CreateButton = function(_, t, fn) items[#items + 1] = { text = t, run = fn } end }
+    menus[tag](nil, root, context)
+    return items
+end
+local function Item(items, text) for _, it in ipairs(items) do if it.text == text then return it end end end
+-- Nameplate frames and the target frame.
+local plateFrames = {}
+C_NamePlate = { GetNamePlateForUnit = function(unit)
+    if not units[unit] then return nil end
+    plateFrames[unit] = plateFrames[unit] or CreateFrame("Frame")
+    return plateFrames[unit]
+end }
+TargetFrame = CreateFrame("Frame", "TargetFrame")
+
 -- The tooltip processor.
 local postCalls = {}
 Enum = { TooltipDataType = { Unit = 2 } }
@@ -275,6 +295,37 @@ for _, row in ipairs(rows) do if row.entry and row.entry.name == "Moo" then moo 
 moo.scripts.OnClick(moo, "RightButton")
 MenuButton("Remove").scripts.OnClick()
 OK(History.Get("Player-Moo") == nil and RowNames() == "Stabby", "Remove forgets a player")
+
+-- --- KOS from right-click menus, and the skull ------------------------------------------------
+OK(menus.MENU_UNIT_ENEMY_PLAYER and menus.MENU_UNIT_TARGET and menus.MENU_UNIT_CHAT_ROSTER, "the player right-click menus get an entry")
+units.nameplate5 = { name = "Ganker", level = 60, class = "WARRIOR", race = "Orc", guid = "Player-Ganker", enemy = true }
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate5")
+local function Skull(unit) local icons = {}; for _, f in ipairs(frames) do if f.texture and f.shown then icons[#icons + 1] = f end end; return #icons end
+local skullsBefore = Skull()
+local items = OpenMenu("MENU_UNIT_ENEMY_PLAYER", { unit = "nameplate5" })
+OK(Item(items, "Add to KOS") ~= nil, "an enemy you never fought: the menu offers Add to KOS")
+Item(items, "Add to KOS").run()
+local ganker = History.Get("Player-Ganker")
+OK(ganker and ganker.kos and ganker.level == 60 and ganker.class == "WARRIOR", "Add to KOS adds them to the list, marked KOS")
+OK(Skull() == skullsBefore + 1, "and a skull shows over their nameplate")
+units.target = units.nameplate5
+Fire("PLAYER_TARGET_CHANGED")
+OK(ns.Marks.TargetIcon() and ns.Marks.TargetIcon().shown, "targeting them: a skull on the target frame")
+items = OpenMenu("MENU_UNIT_TARGET", { unit = "target" })
+OK(Item(items, "Remove from KOS") ~= nil, "the menu now offers Remove from KOS")
+Item(items, "Remove from KOS").run()
+OK(not ganker.kos and not ns.Marks.TargetIcon().shown and Skull() == skullsBefore, "removing them hides both skulls")
+items = OpenMenu("MENU_UNIT_CHAT_ROSTER", { name = "Chatty-Realm" })
+Item(items, "Add to KOS").run()
+OK(History.ByName("Chatty") and History.ByName("Chatty").kos, "a name from chat can be added to KOS too")
+OK(#OpenMenu("MENU_UNIT_PLAYER", { unit = "player" }) == 0, "your own menu gets nothing")
+db.kosMarks = false
+ganker.kos = true
+ns.Marks.RefreshAll()
+OK(not ns.Marks.TargetIcon().shown, "with the skull setting off, no skull")
+db.kosMarks = true
+units.target = nil
+Fire("NAME_PLATE_UNIT_REMOVED", "nameplate5")
 
 -- --- Settings and /npvp check --------------------------------------------------------------
 SlashCmdList.NULLGATESPVPTRACKER("options")

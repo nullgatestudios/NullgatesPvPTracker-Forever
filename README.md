@@ -1,6 +1,6 @@
 # Nullgate's PvP Tracker - Forever
 
-> **Status: beta** (1.0.0-beta.3). Not yet tested in the real client. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: beta** (1.0.0-beta.4). Not yet tested in the real client. See [CHANGELOG.md](CHANGELOG.md).
 
 **Nullgate's PvP Tracker** is a PvP addon for **World of Warcraft: Forever**. It remembers every enemy player you fight (who attacked you, who you attacked, kills either way) and warns you when an enemy player targets you.
 
@@ -26,6 +26,7 @@ Every outside value goes through `Safe.lua` first: Forever can return secret val
 | `Combat.lua` | Works out fights and kills from damage, targets and your attacks. |
 | `Seen.lua` | Level, guild and race from units you can see. |
 | `Alert.lua` | The warning when an enemy player targets you. |
+| `Marks.lua` | Add to KOS in the game's right-click menus (`Menu.ModifyMenu`), and the skull on KOS players' nameplates and the target frame. |
 | `Tooltip.lua` | The tooltip lines. |
 | `UI.lua` | The window. |
 | `Options.lua` | Settings (own window and Nullgate's Addon Config). |

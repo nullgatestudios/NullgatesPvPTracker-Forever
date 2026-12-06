@@ -84,4 +84,9 @@ ns.RegisterLanguagePack("ptBR", "Português (Brasil)", {
     ["You killed"] = "Você matou",
     ["You killed: %d"] = "Você matou: %d",
     ["Zone"] = "Zona",
+    ["Add to KOS"] = "Adicionar ao KOS",
+    ["Remove from KOS"] = "Remover do KOS",
+    ["%s is on your KOS list."] = "%s está na sua lista KOS.",
+    ["%s is off your KOS list."] = "%s saiu da sua lista KOS.",
+    ["Show a skull over players on your KOS list"] = "Mostrar uma caveira sobre os jogadores da sua lista KOS",
 })

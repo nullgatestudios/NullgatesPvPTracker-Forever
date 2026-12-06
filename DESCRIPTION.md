@@ -9,7 +9,8 @@
 - **Remembers every enemy player you fight**: who attacked you, who you attacked, who killed you and who you killed. It records their class and race, their level and guild when you see them, the zone, and when you last fought.
 - **A warning when an enemy player targets you**: a message in the middle of your screen with their name, level and class, plus a sound. The warning is stronger for players marked **KOS** or who attacked or killed you before.
 - **One window to look them up** (`/npvp`): tabs for **Everyone**, **Attacked you**, **You attacked** and **Kills**, sortable columns, and filters for class, level, KOS and a search box.
-- **Kill on sight and notes**: right-click a player to mark them KOS, add a note, copy their name or remove them.
+- **Kill on sight**: right-click any player (their portrait, nameplate or name in chat) and pick **Add to KOS**. A **skull** then shows over their nameplate and on your target frame whenever you see them.
+- **Notes**: right-click a player in the window to add a note, copy their name or remove them.
 - **A line in the tooltip**: hover an enemy player you've fought and see how often they attacked you, how often you attacked them, kills either way and your note.
 - **Shared by all your characters**: the history follows you to your alts. Players you haven't fought for 90 days are forgotten, unless they're marked KOS or have a note.
 - **Settings** in its own window or inside Nullgate's Addon Config.

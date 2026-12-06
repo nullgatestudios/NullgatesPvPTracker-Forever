@@ -15,6 +15,7 @@ ns.DEFAULTS = {
     trackBattlegrounds = false,
     includeOwnFaction = false,
     tooltip = true,
+    kosMarks = true,
     keepDays = 90,
     language = "auto",
     filters = { view = "all", classes = {}, levels = "", text = "", kos = false },
@@ -70,12 +71,15 @@ local function OnEvent(_, event, ...)
         if WATCHED[arg1] or (type(arg1) == "string" and arg1:find("^nameplate")) then Alert.Check(arg1, GetTime()) end
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         Alert.PlateAdded(arg1)
+        ns.Marks.UpdatePlate(arg1)
         if Seen.FromUnit(arg1) then uiDirty = true end
         Alert.Check(arg1, GetTime())
     elseif event == "NAME_PLATE_UNIT_REMOVED" then
         Alert.PlateRemoved(arg1)
+        ns.Marks.PlateRemoved(arg1)
     elseif event == "PLAYER_TARGET_CHANGED" then
         if Seen.FromUnit("target") then uiDirty = true end
+        ns.Marks.UpdateTarget()
         Alert.Check("target", GetTime())
     elseif event == "PLAYER_FOCUS_CHANGED" then
         Alert.Check("focus", GetTime())
@@ -101,6 +105,7 @@ local function OnEvent(_, event, ...)
         if arg1 == addonName or arg1 == "NullgatesAddonConfig-Forever" then ns.Options.RegisterHub() end
     elseif event == "PLAYER_LOGIN" then
         ns.Tooltip.Hook()
+        ns.Marks.RegisterMenus()
     end
 end
 

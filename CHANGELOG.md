@@ -2,6 +2,17 @@
 
 All notable changes to **Nullgate's PvP Tracker - Forever** are documented below.
 
+## [1.0.0-beta.4] - 2026-12-06
+
+### New
+
+- **Add to KOS from the game's right-click menus.** Right-click a player's portrait, nameplate, name in chat or entry in a list and pick **Add to KOS** (or **Remove from KOS**). Someone you've never fought is added to the list straight away.
+- **A skull over KOS players.** When a player on your KOS list shows up, a skull appears over their nameplate, and on your target frame when you target them. Turn it off with **Show a skull over players on your KOS list** in the settings.
+
+### Good to know
+
+- The skull over nameplates needs enemy nameplates on. In some instances the game keeps nameplates from addons; then only the target frame shows the skull.
+
 ## [1.0.0-beta.3] - 2026-12-05
 
 ### Changed

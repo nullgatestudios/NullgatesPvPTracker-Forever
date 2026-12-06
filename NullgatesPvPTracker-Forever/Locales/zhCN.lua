@@ -84,4 +84,9 @@ ns.RegisterLanguagePack("zhCN", "简体中文", {
     ["You killed"] = "你杀死",
     ["You killed: %d"] = "你杀死：%d",
     ["Zone"] = "区域",
+    ["Add to KOS"] = "加入KOS",
+    ["Remove from KOS"] = "移出KOS",
+    ["%s is on your KOS list."] = "%s 已在你的KOS列表中。",
+    ["%s is off your KOS list."] = "%s 已移出你的KOS列表。",
+    ["Show a skull over players on your KOS list"] = "在KOS列表中的玩家头上显示骷髅",
 })

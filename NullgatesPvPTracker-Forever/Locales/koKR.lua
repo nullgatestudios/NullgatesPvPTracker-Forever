@@ -84,4 +84,9 @@ ns.RegisterLanguagePack("koKR", "한국어", {
     ["You killed"] = "당신이 죽임",
     ["You killed: %d"] = "당신이 죽임: %d",
     ["Zone"] = "지역",
+    ["Add to KOS"] = "KOS에 추가",
+    ["Remove from KOS"] = "KOS에서 제거",
+    ["%s is on your KOS list."] = "%s님을 KOS 목록에 추가했습니다.",
+    ["%s is off your KOS list."] = "%s님을 KOS 목록에서 뺐습니다.",
+    ["Show a skull over players on your KOS list"] = "KOS 목록의 플레이어 위에 해골 표시",
 })

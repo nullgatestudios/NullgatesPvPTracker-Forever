@@ -84,12 +84,12 @@ end
 
 local function MenuItems()
     return {
-        { function(p) return p.kos and L["Remove KOS"] or L["Mark KOS"] end, function(p) History.SetKOS(p, not p.kos); UI.Refresh() end },
+        { function(p) return p.kos and L["Remove KOS"] or L["Mark KOS"] end, function(p) History.SetKOS(p, not p.kos); ns.Marks.RefreshAll(); UI.Refresh() end },
         { function() return L["Edit note"] end, function(p)
             ShowEditBox(L["Note"], p.note, function(text) History.SetNote(p, text); UI.Refresh() end)
         end },
         { function() return L["Copy name"] end, function(p) ShowEditBox(L["Copy name"], p.name) end },
-        { function() return L["Remove"] end, function(p) History.Remove(p); UI.Refresh() end },
+        { function() return L["Remove"] end, function(p) History.Remove(p); ns.Marks.RefreshAll(); UI.Refresh() end },
     }
 end
 

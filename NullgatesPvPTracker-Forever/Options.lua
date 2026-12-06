@@ -101,12 +101,15 @@ function Options.Build(container)
     y = Check(container, L["Record players of your own faction (duels and arenas)"], function() return db.includeOwnFaction end,
         function(v) db.includeOwnFaction = v end, y)
     y = Check(container, L["Show the history in player tooltips"], function() return db.tooltip end, function(v) db.tooltip = v end, y)
+    y = Check(container, L["Show a skull over players on your KOS list"], function() return db.kosMarks end,
+        function(v) db.kosMarks = v; ns.Marks.RefreshAll() end, y)
     y = Stepper(container, L["Forget players not fought for (days)"], function() return db.keepDays end,
         function(v) db.keepDays = v end, 7, 365, 7, y)
     local clearButton
     clearButton = Button(container, L["Clear the history"], 160, 16, y, function()
         if clearButton.armed then
             ns.History.Clear()
+            ns.Marks.RefreshAll()
             ns.UI.Refresh()
             clearButton.armed = nil
             clearButton:SetText(L["Clear the history"])

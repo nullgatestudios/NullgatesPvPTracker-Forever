@@ -2,7 +2,7 @@
 ## Title: |cff00c0ffNullgate's PvP Tracker|r - |cffffd100Forever|r
 ## Notes: Remembers the enemy players who attacked you and the ones you attacked, and warns you when an enemy player targets you.
 ## Author: Nullgate Studios
-## Version: 1.0.0-beta.3
+## Version: 1.0.0-beta.4
 ## IconTexture: Interface\Icons\Ability_DualWield
 ## SavedVariables: NullgatesPvPTrackerDB
 ## OptionalDeps: NullgatesAddonConfig-Forever
@@ -25,6 +25,7 @@ History.lua
 Seen.lua
 Combat.lua
 Alert.lua
+Marks.lua
 Tooltip.lua
 UI.lua
 Options.lua

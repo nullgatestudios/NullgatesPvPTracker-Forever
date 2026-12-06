@@ -63,7 +63,7 @@ local function StaticChecks()
     for _, name in ipairs({ "UnitFactionGroup", "UnitIsDeadOrGhost",
         "C_Secrets.ShouldUnitComparisonBeSecret", "C_Secrets.ShouldUnitIdentityBeSecret", "UnitIsUnit", "UnitCanAttack",
         "GetPlayerInfoByGUID", "GetGuildInfo", "NameUtil.FormatUnitNameForDisplay", "TooltipDataProcessor.AddTooltipPostCall",
-        "PlaySound", "SetCVar", "issecretvalue", "bit.band" }) do
+        "PlaySound", "SetCVar", "Menu.ModifyMenu", "C_NamePlate.GetNamePlateForUnit", "issecretvalue", "bit.band" }) do
         calls[#calls + 1] = name .. "=" .. (Exists(name) and "yes" or "no")
     end
     Log("calls: " .. table.concat(calls, " "))
@@ -73,6 +73,7 @@ local function StaticChecks()
     local cvar = type(GetCVar) == "function" and GetCVar("nameplateShowEnemies") or "?"
     Log(string.format("warning: on %s; enemy nameplates setting %s, %d nameplates on screen; since login %d checks, %d hidden by the game, %d warnings",
         tostring(ns.db.alert), tostring(cvar), Plates(), a.checks, a.hidden, a.warnings))
+    Log(string.format("KOS: right-click menus %s, skull marks %s", tostring(ns.Marks.menus), tostring(ns.db.kosMarks)))
     Log(string.format("history: %d players; tooltip hook %s; recording battlegrounds %s, own faction %s, recording here %s",
         ns.History.Count(), tostring(ns.Tooltip.hooked), tostring(ns.db.trackBattlegrounds), tostring(ns.db.includeOwnFaction),
         tostring(ns.Combat.Tracking())))
