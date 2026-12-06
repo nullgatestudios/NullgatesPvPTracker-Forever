@@ -1,5 +1,6 @@
--- Nullgate's PvP Tracker: KOS from the game's own right-click menus, and a skull on players you
--- marked KOS when you see them (over their nameplate and on your target frame).
+-- Nullgate's PvP Tracker: KOS from the game's own right-click menus, a skull on players you marked
+-- KOS when you see them (over their nameplate and on your target frame), a sound when one shows up,
+-- and a target macro that cycles through the KOS players nearby.
 local _, ns = ...
 
 local L = ns.L
@@ -52,6 +53,7 @@ function Marks.SetKOS(info, on)
     end
     if not p then return end
     History.SetKOS(p, on)
+    if on then Marks.SpotAll(GetTime(), true) end -- you just marked them: no warning about them now
     ns.Print(string.format(on and L["%s is on your KOS list."] or L["%s is off your KOS list."], p.name))
     Marks.RefreshAll()
     ns.UI.Refresh()
@@ -167,4 +169,159 @@ function Marks.RefreshAll()
         if unit:find("^nameplate") then Marks.UpdatePlate(unit) end
     end
     Marks.UpdateTarget()
+end
+
+-- --- KOS players nearby: the warning and the target list ---------------------------------
+
+Marks.GONE = 60         -- seconds unseen before a KOS player counts as gone (warned again when back)
+Marks.TARGET_MAX = 8    -- names the target macro cycles through
+Marks.BUTTON = "NullgatesPvPTrackerKOSButton"
+Marks.MACRO = "NPvP KOS"
+Marks.MACRO_ICON = "Ability_Hunter_SniperShot" -- Hunter's Mark
+-- The first line clicks "down", the second "up": the game acts on one of them, whichever the
+-- "cast on key down" setting picks, and the button only moves on once per press.
+Marks.MACRO_BODY = "/click " .. Marks.BUTTON .. " LeftButton 1\n/click " .. Marks.BUTTON
+local nearby = {}       -- [player key] = { name (to target), display, since, at }
+local button, pending = nil, false
+
+-- Runs on the button (the game's secure code) before each click: picks the next name and targets
+-- the first one in sight from there (each /targetexact line that finds its player wins over the
+-- ones before it, so the lines go from the last choice to the first).
+Marks.SNIPPET = [[
+    if down then
+        self:SetAttribute("pressed", true)
+    elseif self:GetAttribute("pressed") then
+        self:SetAttribute("pressed", nil)
+        return
+    end
+    local n = self:GetAttribute("count") or 0
+    if n == 0 then
+        self:SetAttribute("macrotext", "")
+        return
+    end
+    local i = (self:GetAttribute("index") or 0) % n + 1
+    self:SetAttribute("index", i)
+    local text = ""
+    for k = n - 1, 0, -1 do
+        text = text .. "/targetexact " .. self:GetAttribute("name" .. ((i - 1 + k) % n + 1)) .. "\n"
+    end
+    self:SetAttribute("macrotext", text)
+]]
+
+local function InCombat() return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false end
+
+-- The KOS players seen in the last minute, first seen first (a steady order to cycle through).
+function Marks.Nearby()
+    local list = {}
+    for _, e in pairs(nearby) do list[#list + 1] = e end
+    table.sort(list, function(a, b) if a.since ~= b.since then return a.since < b.since end return a.name < b.name end)
+    return list
+end
+
+-- Gives the button the current list, or waits for the end of combat when the game won't let it change.
+function Marks.UpdateButton()
+    if not button then return false end
+    if InCombat() then pending = true; return false end
+    pending = false
+    local list = Marks.Nearby()
+    local n = math.min(#list, Marks.TARGET_MAX)
+    for i = 1, Marks.TARGET_MAX do button:SetAttribute("name" .. i, list[i] and list[i].name or nil) end
+    button:SetAttribute("count", n)
+    return true
+end
+
+-- Makes the target button (out of combat: the game forbids it during combat) and catches up on a
+-- list change that waited for combat to end. Called at login and when combat ends.
+function Marks.Setup()
+    if InCombat() then return false end
+    if not button then
+        local wrap = SecureHandlerWrapScript
+        if type(wrap) ~= "function" then return false end
+        button = CreateFrame("Button", Marks.BUTTON, UIParent, "SecureActionButtonTemplate")
+        button:SetAttribute("type", "macro")
+        button:SetAttribute("macrotext", "")
+        button:RegisterForClicks("AnyUp", "AnyDown")
+        local header = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+        wrap(button, "OnClick", header, Marks.SNIPPET)
+        pending = true
+    end
+    if pending then Marks.UpdateButton() end
+    return true
+end
+function Marks.Button() return button end
+
+-- The KOS warning: a sound and a line in chat.
+function Marks.Warn(p)
+    if not (ns.db.kosAlert and ns.Alert.WantedHere()) then return false end
+    if type(PlaySound) == "function" then
+        local kit = SOUNDKIT or {}
+        pcall(PlaySound, kit.UI_RAID_BOSS_WHISPER_WARNING or 37666, "Master")
+    end
+    local who = ns.Data.ClassColor(p.class) .. p.name .. "|r"
+    ns.Print("|cffff2020" .. string.format(L["%s from your KOS list is nearby!"], who) .. "|r")
+    return true
+end
+
+-- Notes a unit that is a KOS player as nearby, and warns when they've just shown up (unless quiet).
+-- Returns true when they've just shown up.
+function Marks.Spot(unit, now, quiet)
+    if not Safe.Bool(UnitIsPlayer, unit) then return false end
+    local info = Seen.Info(unit)
+    local p = Seen.Entry(info)
+    if not (p and p.kos) then return false end
+    local key = info.guid or info.name
+    -- /targetexact wants the character's name itself (in Forever UnitName gives the surname apart).
+    local ok, short = pcall(UnitName, unit)
+    local name = ok and Safe.Name(short) or info.name
+    local e = nearby[key]
+    if e and now - e.at <= Marks.GONE then
+        e.at = now
+        return false
+    end
+    nearby[key] = { name = name, display = p.name, since = now, at = now }
+    Marks.UpdateButton()
+    if not quiet then Marks.Warn(p) end
+    return true
+end
+
+function Marks.SpotAll(now, quiet)
+    for _, unit in ipairs(ns.Alert.Units()) do Marks.Spot(unit, now, quiet) end
+end
+
+-- Twice a second: who's still in sight, and who's been gone a minute.
+function Marks.Scan(now)
+    Marks.SpotAll(now)
+    local gone = false
+    for key, e in pairs(nearby) do
+        if now - e.at > Marks.GONE then nearby[key] = nil; gone = true end
+    end
+    if gone then Marks.UpdateButton() end
+end
+
+-- Makes (or fixes) the general macro that presses the target button, and puts it on your cursor.
+function Marks.MakeMacro()
+    if InCombat() then ns.Print(L["You can't make macros during combat."]); return false end
+    if type(CreateMacro) ~= "function" or not Marks.Setup() then return false end
+    local index = type(GetMacroIndexByName) == "function" and GetMacroIndexByName(Marks.MACRO) or 0
+    if index and index > 0 then
+        pcall(EditMacro, index, Marks.MACRO, Marks.MACRO_ICON, Marks.MACRO_BODY)
+    else
+        local ok, made = pcall(CreateMacro, Marks.MACRO, Marks.MACRO_ICON, Marks.MACRO_BODY, nil)
+        if not ok or type(made) ~= "number" or made == 0 then
+            ns.Print(L["There's no room for another general macro."])
+            return false
+        end
+        index = made
+    end
+    if type(PickupMacro) == "function" then pcall(PickupMacro, index) end
+    ns.Print(string.format(L["The KOS target macro (%s) is on your cursor. Put it on an action bar."], Marks.MACRO))
+    return true
+end
+
+-- For /npvp check.
+function Marks.Status()
+    local list = Marks.Nearby()
+    local macro = type(GetMacroIndexByName) == "function" and (GetMacroIndexByName(Marks.MACRO) or 0) > 0
+    return string.format("target button %s, macro %s, %d KOS nearby, %d on the button%s", tostring(button ~= nil), tostring(macro),
+        #list, button and (button:GetAttribute("count") or 0) or 0, pending and " (waiting for combat to end)" or "")
 end

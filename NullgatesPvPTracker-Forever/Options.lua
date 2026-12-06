@@ -103,6 +103,16 @@ function Options.Build(container)
     y = Check(container, L["Show the history in player tooltips"], function() return db.tooltip end, function(v) db.tooltip = v end, y)
     y = Check(container, L["Show a skull over players on your KOS list"], function() return db.kosMarks end,
         function(v) db.kosMarks = v; ns.Marks.RefreshAll() end, y)
+    y = Check(container, L["Warn me when a player on my KOS list shows up"], function() return db.kosAlert end,
+        function(v) db.kosAlert = v end, y)
+    Button(container, L["Make a KOS target macro"], 200, 16, y, function() ns.Marks.MakeMacro() end)
+    y = y - 30
+    local macroNote = container:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    macroNote:SetPoint("TOPLEFT", container, "TOPLEFT", 20, y)
+    macroNote:SetWidth(400)
+    macroNote:SetJustifyH("LEFT")
+    macroNote:SetText(L["Each press targets the next KOS player seen in the last minute. The list can't change during combat: players who show up then are added after it."])
+    y = y - 34
     y = Stepper(container, L["Forget players not fought for (days)"], function() return db.keepDays end,
         function(v) db.keepDays = v end, 7, 365, 7, y)
     local clearButton
@@ -149,7 +159,7 @@ function Options.Build(container)
     note:SetPoint("TOPLEFT", container, "TOPLEFT", 16, y - 8)
     note:SetWidth(400)
     note:SetJustifyH("LEFT")
-    note:SetText(L["Commands: /npvp (window), /npvp options, /npvp check. A key binding for the window is under Key Bindings > AddOns."])
+    note:SetText(L["Commands: /npvp (window), /npvp options, /npvp macro, /npvp check. Key bindings for the window and the KOS target are under Key Bindings > AddOns."])
     return -y + 50
 end
 

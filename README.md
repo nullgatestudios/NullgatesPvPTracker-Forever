@@ -1,6 +1,6 @@
 # Nullgate's PvP Tracker - Forever
 
-> **Status: beta** (1.0.0-beta.4). Not yet tested in the real client. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: beta** (1.0.0-beta.5). Not yet tested in the real client. See [CHANGELOG.md](CHANGELOG.md).
 
 **Nullgate's PvP Tracker** is a PvP addon for **World of Warcraft: Forever**. It remembers every enemy player you fight (who attacked you, who you attacked, kills either way) and warns you when an enemy player targets you.
 
@@ -26,7 +26,7 @@ Every outside value goes through `Safe.lua` first: Forever can return secret val
 | `Combat.lua` | Works out fights and kills from damage, targets and your attacks. |
 | `Seen.lua` | Level, guild and race from units you can see. |
 | `Alert.lua` | The warning when an enemy player targets you. |
-| `Marks.lua` | Add to KOS in the game's right-click menus (`Menu.ModifyMenu`), and the skull on KOS players' nameplates and the target frame. |
+| `Marks.lua` | Add to KOS in the game's right-click menus (`Menu.ModifyMenu`), the skull on KOS players' nameplates and the target frame, the sound when one shows up, and the KOS target button (a secure button whose snippet cycles `/targetexact` through the KOS players seen in the last minute) and its macro. |
 | `Tooltip.lua` | The tooltip lines. |
 | `UI.lua` | The window. |
 | `Options.lua` | Settings (own window and Nullgate's Addon Config). |
@@ -45,4 +45,4 @@ lua tests/locales.lua  # every string in all 10 languages
 
 ## Commands
 
-`/npvp` (window), `/npvp options`, `/npvp check`. Also `/pvptracker`.
+`/npvp` (window), `/npvp options`, `/npvp macro`, `/npvp check`. Also `/pvptracker`.

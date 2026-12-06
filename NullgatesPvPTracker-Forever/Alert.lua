@@ -32,15 +32,19 @@ function Alert.Units()
     return list
 end
 
--- Whether warnings are wanted here: on, and in battlegrounds only with that setting.
-local function Wanted()
-    local db = ns.db
-    if not (db and db.alert) then return false end
+-- Whether warnings are wanted where you are: everywhere but battlegrounds and arenas, and there
+-- only with that setting (the KOS warning follows the same rule).
+function Alert.WantedHere()
     if type(IsInInstance) == "function" then
         local ok, inside, kind = pcall(IsInInstance)
-        if ok and inside and (kind == "pvp" or kind == "arena") then return db.alertBattlegrounds == true end
+        if ok and inside and (kind == "pvp" or kind == "arena") then return ns.db.alertBattlegrounds == true end
     end
     return true
+end
+
+-- Whether the targeting warning is wanted here.
+local function Wanted()
+    return ns.db ~= nil and ns.db.alert == true and Alert.WantedHere()
 end
 
 -- Whether the unit is an enemy player whose target is you. Returns targetingYou (true, false or

@@ -37,6 +37,9 @@ local function NewFrame(kind, name, parent, template)
     function f:SetChecked(v) self.checked = v and true or false end
     function f:GetChecked() return self.checked end
     function f:SetAlpha(a) self.alpha = a end
+    f.attributes = {}
+    function f:SetAttribute(k, v) self.attributes[k] = v end
+    function f:GetAttribute(k) return self.attributes[k] end
     function f:CreateFontString() return NewFrame("FontString") end
     function f:CreateTexture() return NewFrame("Texture") end
     frames[#frames + 1] = f
@@ -57,7 +60,8 @@ date = os.date
 function GetCursorPosition() return 100, 100 end
 function GetBuildInfo() return "1.60.1", "71139", "Nov 2026", 16001 end
 function GetLocale() return "enUS" end
-function InCombatLockdown() return false end
+local inCombat = false
+function InCombatLockdown() return inCombat end
 local cvars = { nameplateShowEnemies = "0" }
 function GetCVar(k) return cvars[k] end
 function SetCVar(k, v) cvars[k] = v end
@@ -124,6 +128,14 @@ C_NamePlate = { GetNamePlateForUnit = function(unit)
     return plateFrames[unit]
 end }
 TargetFrame = CreateFrame("Frame", "TargetFrame")
+-- Secure snippets (run here as plain Lua with self, button, down) and macros.
+local wrapped = {}
+function SecureHandlerWrapScript(frame, script, header, body) wrapped[frame] = assert((loadstring or load)("local self, button, down = ...\n" .. body)) end
+local macros, cursor = {}, nil
+function GetMacroIndexByName(name) for i, m in ipairs(macros) do if m.name == name then return i end end return 0 end
+function CreateMacro(name, icon, body) macros[#macros + 1] = { name = name, icon = icon, body = body }; return #macros end
+function EditMacro(i, name, icon, body) macros[i] = { name = name, icon = icon, body = body } end
+function PickupMacro(i) cursor = i end
 
 -- The tooltip processor.
 local postCalls = {}
@@ -327,6 +339,59 @@ db.kosMarks = true
 units.target = nil
 Fire("NAME_PLATE_UNIT_REMOVED", "nameplate5")
 
+-- --- The KOS warning and the target macro ---------------------------------------------------
+local kosButton = NullgatesPvPTrackerKOSButton
+OK(kosButton and kosButton.attributes.type == "macro" and wrapped[kosButton], "the KOS target button is made at login")
+OK(_G["BINDING_NAME_CLICK NullgatesPvPTrackerKOSButton:LeftButton"] ~= nil, "the KOS target key binding has a name")
+local function Press(down) wrapped[kosButton](kosButton, "LeftButton", down); return kosButton.attributes.macrotext end
+local function Click() Press(true); return Press(false) end
+for unit in pairs(units) do if unit ~= "player" then units[unit] = nil; Fire("NAME_PLATE_UNIT_REMOVED", unit) end end
+Tick(120) -- everyone seen before is gone
+OK(Click() == "", "nobody on KOS nearby: the macro does nothing")
+sounds, printed = {}, {}
+units.nameplate5 = { name = "Ganker", level = 60, class = "WARRIOR", race = "Orc", guid = "Player-Ganker", enemy = true }
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate5")
+OK(#sounds == 1 and sounds[1] == 37666, "a KOS player shows up: a sound")
+OK(table.concat(printed, "\n"):find("Ganker", 1, true) and table.concat(printed, "\n"):find("KOS list is nearby", 1, true), "and a line in chat")
+Tick(1); Tick(1)
+OK(#sounds == 1, "no more sounds while they stay in sight")
+OK(Click() == "/targetexact Ganker\n", "the macro targets them")
+units.nameplate6 = { name = "Bob", level = 55, class = "ROGUE", race = "Orc", guid = "Player-Bob", enemy = true }
+History.SetKOS(History.Touch("Player-Bob", "Bob", {}, wall), true)
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate6")
+OK(#sounds == 2 and kosButton.attributes.count == 2, "a second KOS player: a second sound, two on the list")
+local first, second = Click(), Click()
+OK(first == "/targetexact Ganker\n/targetexact Bob\n" and second == "/targetexact Bob\n/targetexact Ganker\n",
+    "each press tries the next one first (the last line wins), then the others in turn")
+OK(Click() == first, "and back round")
+Press(false)
+OK(kosButton.attributes.macrotext == second, "a click that only comes up moves on too")
+inCombat = true
+units.nameplate7 = { name = "Late", level = 55, class = "MAGE", race = "Orc", guid = "Player-Late", enemy = true }
+History.SetKOS(History.Touch("Player-Late", "Late", {}, wall), true)
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate7")
+OK(#sounds == 3 and kosButton.attributes.count == 2, "in combat: still a sound, but the list waits")
+OK(ns.Marks.MakeMacro() == false and #macros == 0, "no macro made during combat")
+inCombat = false
+Fire("PLAYER_REGEN_ENABLED")
+OK(kosButton.attributes.count == 3, "after combat the list catches up")
+units.nameplate6, units.nameplate7 = nil, nil
+Fire("NAME_PLATE_UNIT_REMOVED", "nameplate6"); Fire("NAME_PLATE_UNIT_REMOVED", "nameplate7")
+for _ = 1, 13 do Tick(5) end
+OK(kosButton.attributes.count == 1 and #sounds == 3, "players unseen for a minute leave the list")
+db.kosAlert = false
+units.nameplate6 = { name = "Bob", level = 55, class = "ROGUE", race = "Orc", guid = "Player-Bob", enemy = true }
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate6")
+OK(#sounds == 3 and kosButton.attributes.count == 2, "with the KOS warning off: no sound, but still on the list")
+db.kosAlert = true
+SlashCmdList.NULLGATESPVPTRACKER("macro")
+OK(#macros == 1 and macros[1].name == "NPvP KOS" and macros[1].body:find("/click NullgatesPvPTrackerKOSButton", 1, true) and cursor == 1,
+    "/npvp macro makes the macro and puts it on the cursor")
+SlashCmdList.NULLGATESPVPTRACKER("macro")
+OK(#macros == 1, "making it again fixes the same macro")
+units.nameplate5, units.nameplate6 = nil, nil
+Fire("NAME_PLATE_UNIT_REMOVED", "nameplate5"); Fire("NAME_PLATE_UNIT_REMOVED", "nameplate6")
+
 -- --- Settings and /npvp check --------------------------------------------------------------
 SlashCmdList.NULLGATESPVPTRACKER("options")
 OK(NullgatesPvPTrackerOptions and NullgatesPvPTrackerOptions.shown, "/npvp options opens the settings")
@@ -342,6 +407,7 @@ local text = table.concat(db.check or {}, "\n")
 OK(text:find("UnitIsUnit=yes", 1, true) ~= nil, "check reports which calls exist")
 OK(text:find("no combat log in Forever", 1, true) and text:find("fights and", 1, true), "check reports what fights were seen")
 OK(text:find("enemy nameplates setting 1", 1, true) ~= nil, "check reports the nameplate setting")
+OK(text:find("target button true, macro true", 1, true) ~= nil, "check reports the KOS target button and macro")
 OK(NullgatesPvPTrackerCheck and NullgatesPvPTrackerCheck.shown, "the check window opens")
 
 io.write(string.format("smoke: %d checks, %d failure(s)\n", checks, failures))

@@ -16,6 +16,7 @@ ns.DEFAULTS = {
     includeOwnFaction = false,
     tooltip = true,
     kosMarks = true,
+    kosAlert = true,
     keepDays = 90,
     language = "auto",
     filters = { view = "all", classes = {}, levels = "", text = "", kos = false },
@@ -43,6 +44,7 @@ end
 BINDING_HEADER_NULLGATESPVPTRACKER = "Nullgate's PvP Tracker"
 local function NameBindings()
     _G["BINDING_NAME_NULLGATESPVPTRACKER_TOGGLE"] = L["Open or close the window"]
+    _G["BINDING_NAME_CLICK NullgatesPvPTrackerKOSButton:LeftButton"] = L["Target the next KOS player nearby"]
 end
 
 -- --- Events -----------------------------------------------------------------------------
@@ -72,6 +74,7 @@ local function OnEvent(_, event, ...)
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         Alert.PlateAdded(arg1)
         ns.Marks.UpdatePlate(arg1)
+        ns.Marks.Spot(arg1, GetTime())
         if Seen.FromUnit(arg1) then uiDirty = true end
         Alert.Check(arg1, GetTime())
     elseif event == "NAME_PLATE_UNIT_REMOVED" then
@@ -80,11 +83,13 @@ local function OnEvent(_, event, ...)
     elseif event == "PLAYER_TARGET_CHANGED" then
         if Seen.FromUnit("target") then uiDirty = true end
         ns.Marks.UpdateTarget()
+        ns.Marks.Spot("target", GetTime())
         Alert.Check("target", GetTime())
     elseif event == "PLAYER_FOCUS_CHANGED" then
         Alert.Check("focus", GetTime())
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
         if Seen.FromUnit("mouseover") then uiDirty = true end
+        ns.Marks.Spot("mouseover", GetTime())
         Alert.Check("mouseover", GetTime())
     elseif event == "PLAYER_DEAD" then
         Combat.PlayerDied(GetTime(), time())
@@ -106,6 +111,9 @@ local function OnEvent(_, event, ...)
     elseif event == "PLAYER_LOGIN" then
         ns.Tooltip.Hook()
         ns.Marks.RegisterMenus()
+        ns.Marks.Setup()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        ns.Marks.Setup() -- the KOS target list waits for the end of combat
     end
 end
 
@@ -115,7 +123,7 @@ for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD"
     "UNIT_FLAGS", "UNIT_SPELLCAST_SUCCEEDED", "PLAYER_ENTER_COMBAT", "PLAYER_LEAVE_COMBAT", "START_AUTOREPEAT_SPELL",
     "STOP_AUTOREPEAT_SPELL",
     "UNIT_TARGET", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED",
-    "UPDATE_MOUSEOVER_UNIT" }) do
+    "UPDATE_MOUSEOVER_UNIT", "PLAYER_REGEN_ENABLED" }) do
     pcall(events.RegisterEvent, events, event) -- an event this client doesn't have is skipped
 end
 
@@ -129,6 +137,7 @@ events:SetScript("OnUpdate", function(_, delta)
     elapsed = 0
     if not ns.db then return end
     Alert.Scan(GetTime())
+    ns.Marks.Scan(GetTime())
     if uiDirty or sinceDraw >= 1 then
         uiDirty, sinceDraw = false, 0
         ns.UI.Tick()
@@ -141,6 +150,7 @@ local function Help()
     ns.Print(L["commands:"])
     print("  /npvp - " .. L["open or close the window"])
     print("  /npvp options - " .. L["open the settings"])
+    print("  /npvp macro - " .. L["make the KOS target macro"])
     print("  /npvp check - " .. L["test the addon in this client and open a bug report to copy"])
 end
 
@@ -152,6 +162,8 @@ SlashCmdList["NULLGATESPVPTRACKER"] = function(msg)
         ns.UI.Toggle()
     elseif command == "options" or command == "config" or command == "settings" then
         ns.Options.Open()
+    elseif command == "macro" then
+        ns.Marks.MakeMacro()
     elseif command == "check" then
         ns.Check.Run()
     else

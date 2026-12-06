@@ -9,7 +9,8 @@
 - **Remembers every enemy player you fight**: who attacked you, who you attacked, who killed you and who you killed. It records their class and race, their level and guild when you see them, the zone, and when you last fought.
 - **A warning when an enemy player targets you**: a message in the middle of your screen with their name, level and class, plus a sound. The warning is stronger for players marked **KOS** or who attacked or killed you before.
 - **One window to look them up** (`/npvp`): tabs for **Everyone**, **Attacked you**, **You attacked** and **Kills**, sortable columns, and filters for class, level, KOS and a search box.
-- **Kill on sight**: right-click any player (their portrait, nameplate or name in chat) and pick **Add to KOS**. A **skull** then shows over their nameplate and on your target frame whenever you see them.
+- **Kill on sight**: right-click any player (their portrait, nameplate or name in chat) and pick **Add to KOS**. A **skull** then shows over their nameplate and on your target frame whenever you see them, and you hear a warning sound when they show up.
+- **A KOS target macro** (`/npvp macro`): each press targets the next KOS player nearby, so you can cycle through them. Also available as a key binding.
 - **Notes**: right-click a player in the window to add a note, copy their name or remove them.
 - **A line in the tooltip**: hover an enemy player you've fought and see how often they attacked you, how often you attacked them, kills either way and your note.
 - **Shared by all your characters**: the history follows you to your alts. Players you haven't fought for 90 days are forgotten, unless they're marked KOS or have a note.
@@ -33,9 +34,10 @@ Battlegrounds and arenas aren't recorded or warned about by default, since every
 | :--- | :--- |
 | `/npvp` or `/pvptracker` | Open or close the window. |
 | `/npvp options` | Open the settings. |
+| `/npvp macro` | Make the KOS target macro and put it on your cursor. |
 | `/npvp check` | Test the addon in your game client and open a bug report to copy. |
 
-A key binding for **Open or close the window** is under Key Bindings > AddOns.
+Key bindings for **Open or close the window** and **Target the next KOS player nearby** are under Key Bindings > AddOns.
 
 ---
 
@@ -71,5 +73,6 @@ Translations are machine-assisted. Corrections are welcome.
 - **Attackers you can't see may be missed.** Since the combat log is closed to addons, an attacker only counts while the addon can see them targeting you. Someone who hits you from out of sight, or a stealthed rogue's opener, may not be recorded.
 - **The warning only sees enemies on your screen.** The game only lets addons check what an enemy is targeting when it shows that enemy to you: their nameplate, your target, focus or mouseover. Turn on enemy nameplates (there's a button in the settings) so the addon can see enemies around you. Enemies too far away, or stealthed, can't be detected.
 - **The game can hide things.** WoW: Forever sometimes hides who an enemy is targeting, or their name, from addons. Then the addon doesn't guess: it skips that enemy, or warns without a name.
-- **It only reads what the game gives addons.** It doesn't target, attack or do anything for you.
+- **The KOS target macro targets only when you press it**, like a `/target` macro you'd write yourself. It cycles through the KOS players seen in the last minute. During combat the game doesn't let addons change it, so KOS players who show up then are added once the fight ends.
+- **It only reads what the game gives addons.** It doesn't attack or do anything for you.
 - Run `/npvp check` after a fight with enemies around you: it reports what your client lets the addon see.

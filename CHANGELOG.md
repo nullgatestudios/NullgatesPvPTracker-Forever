@@ -2,6 +2,18 @@
 
 All notable changes to **Nullgate's PvP Tracker - Forever** are documented below.
 
+## [1.0.0-beta.5] - 2026-12-06
+
+### New
+
+- **A sound when a KOS player shows up.** When a player on your KOS list appears on a nameplate, as your target or under your mouse, you hear a warning sound and get a line in chat. You're warned again about the same player only after they've been out of sight for a minute. Turn it off with **Warn me when a player on my KOS list shows up** in the settings.
+- **A KOS target macro.** Type `/npvp macro`, or click **Make a KOS target macro** in the settings, and the macro **NPvP KOS** lands on your cursor, ready for an action bar. Each press targets the next KOS player seen in the last minute, so pressing again cycles through them. There's also a key binding for it under Key Bindings > AddOns.
+
+### Good to know
+
+- The game doesn't let addons change what a macro targets during combat. KOS players who show up while you're in combat are added to the macro as soon as the fight ends. The ones seen before it still work.
+- Each press picks the next KOS player who is in range. If they've just gone out of sight, the macro picks the one after them.
+
 ## [1.0.0-beta.4] - 2026-12-06
 
 ### New
