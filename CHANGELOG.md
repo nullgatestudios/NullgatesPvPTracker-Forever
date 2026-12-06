@@ -2,6 +2,12 @@
 
 All notable changes to **Nullgate's PvP Tracker - Forever** are documented below.
 
+## [1.0.0-beta.6] - 2026-12-06
+
+### Fixed
+
+- No more "Binding header NULLGATESPVPTRACKER was attempted to be loaded more than once" warning at login.
+
 ## [1.0.0-beta.5] - 2026-12-06
 
 ### New

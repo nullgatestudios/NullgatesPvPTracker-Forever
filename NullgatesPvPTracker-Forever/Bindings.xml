@@ -1,4 +1,4 @@
 <Bindings>
     <Binding name="NULLGATESPVPTRACKER_TOGGLE" header="NULLGATESPVPTRACKER">NullgatesPvPTracker_Toggle()</Binding>
-    <Binding name="CLICK NullgatesPvPTrackerKOSButton:LeftButton" header="NULLGATESPVPTRACKER"/>
+    <Binding name="CLICK NullgatesPvPTrackerKOSButton:LeftButton"/>
 </Bindings>
