@@ -2,6 +2,13 @@
 
 All notable changes to **Nullgate's PvP Tracker - Forever** are documented below.
 
+## [1.0.0-beta.7] - 2026-12-06
+
+### Changed
+
+- **The KOS target macro says when it finds nobody.** A press that targets no one tells you in chat: either no KOS player has been seen in the last minute, or which KOS players it tried.
+- `/npvp check` now reports what the last press of the KOS target macro tried and what you were targeting after it, the KOS players on its list, and how often the game hid a player's identity.
+
 ## [1.0.0-beta.6] - 2026-12-06
 
 ### Fixed

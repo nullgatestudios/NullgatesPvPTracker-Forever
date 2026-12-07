@@ -356,6 +356,16 @@ OK(table.concat(printed, "\n"):find("Ganker", 1, true) and table.concat(printed,
 Tick(1); Tick(1)
 OK(#sounds == 1, "no more sounds while they stay in sight")
 OK(Click() == "/targetexact Ganker\n", "the macro targets them")
+printed = {}
+kosButton.scripts.OnClick(kosButton, "LeftButton", true)
+ns.Marks.Report()
+OK(table.concat(printed, "\n"):find("could be targeted: Ganker", 1, true), "a press that targets nobody on the list says so in chat")
+units.target = units.nameplate5
+printed = {}
+ns.Marks.Report()
+OK(#printed == 0 and ns.Marks.lastPress.hit, "a press that got them says nothing")
+OK(ns.Marks.Status():find("tried [/targetexact Ganker], target after: Ganker", 1, true), "check reports what the last press tried")
+units.target = nil
 units.nameplate6 = { name = "Bob", level = 55, class = "ROGUE", race = "Orc", guid = "Player-Bob", enemy = true }
 History.SetKOS(History.Touch("Player-Bob", "Bob", {}, wall), true)
 Fire("NAME_PLATE_UNIT_ADDED", "nameplate6")

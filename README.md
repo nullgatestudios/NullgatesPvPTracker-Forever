@@ -1,6 +1,6 @@
 # Nullgate's PvP Tracker - Forever
 
-> **Status: beta** (1.0.0-beta.6). Not yet tested in the real client. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: beta** (1.0.0-beta.7). Not yet tested in the real client. See [CHANGELOG.md](CHANGELOG.md).
 
 **Nullgate's PvP Tracker** is a PvP addon for **World of Warcraft: Forever**. It remembers every enemy player you fight (who attacked you, who you attacked, kills either way) and warns you when an enemy player targets you.
 

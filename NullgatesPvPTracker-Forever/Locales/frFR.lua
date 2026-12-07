@@ -88,6 +88,8 @@ ns.RegisterLanguagePack("frFR", "Français", {
     ["%s is on your KOS list."] = "%s est dans votre liste KOS.",
     ["%s is off your KOS list."] = "%s n'est plus dans votre liste KOS.",
     ["Show a skull over players on your KOS list"] = "Afficher un crâne au-dessus des joueurs de votre liste KOS",
+    ["No KOS player has been seen in the last minute."] = "Aucun joueur KOS n'a été vu dans la dernière minute.",
+    ["None of the KOS players seen in the last minute could be targeted: %s"] = "Aucun des joueurs KOS vus dans la dernière minute n'a pu être ciblé : %s",
     ["%s from your KOS list is nearby!"] = "%s, de votre liste KOS, est à proximité !",
     ["You can't make macros during combat."] = "Impossible de créer des macros en combat.",
     ["make the KOS target macro"] = "créer la macro de ciblage KOS",

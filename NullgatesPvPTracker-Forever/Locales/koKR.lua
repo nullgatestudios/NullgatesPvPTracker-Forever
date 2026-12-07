@@ -88,6 +88,8 @@ ns.RegisterLanguagePack("koKR", "한국어", {
     ["%s is on your KOS list."] = "%s님을 KOS 목록에 추가했습니다.",
     ["%s is off your KOS list."] = "%s님을 KOS 목록에서 뺐습니다.",
     ["Show a skull over players on your KOS list"] = "KOS 목록의 플레이어 위에 해골 표시",
+    ["No KOS player has been seen in the last minute."] = "최근 1분 동안 본 KOS 플레이어가 없습니다.",
+    ["None of the KOS players seen in the last minute could be targeted: %s"] = "최근 1분 안에 본 KOS 플레이어를 아무도 대상으로 지정하지 못했습니다: %s",
     ["%s from your KOS list is nearby!"] = "KOS 목록의 %s 님이 근처에 있습니다!",
     ["You can't make macros during combat."] = "전투 중에는 매크로를 만들 수 없습니다.",
     ["make the KOS target macro"] = "KOS 대상 매크로 만들기",

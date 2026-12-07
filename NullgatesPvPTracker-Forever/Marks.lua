@@ -183,6 +183,7 @@ Marks.MACRO_ICON = "Ability_Hunter_SniperShot" -- Hunter's Mark
 Marks.MACRO_BODY = "/click " .. Marks.BUTTON .. " LeftButton 1\n/click " .. Marks.BUTTON
 local nearby = {}       -- [player key] = { name (to target), display, since, at }
 local button, pending = nil, false
+Marks.stats = { hidden = 0 }
 
 -- Runs on the button (the game's secure code) before each click: picks the next name and targets
 -- the first one in sight from there (each /targetexact line that finds its player wins over the
@@ -243,6 +244,7 @@ function Marks.Setup()
         button:RegisterForClicks("AnyUp", "AnyDown")
         local header = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
         wrap(button, "OnClick", header, Marks.SNIPPET)
+        button:HookScript("OnClick", Marks.AfterPress)
         pending = true
     end
     if pending then Marks.UpdateButton() end
@@ -266,6 +268,10 @@ end
 -- Returns true when they've just shown up.
 function Marks.Spot(unit, now, quiet)
     if not Safe.Bool(UnitIsPlayer, unit) then return false end
+    if Safe.Hidden("ShouldUnitIdentityBeSecret", unit) then
+        Marks.stats.hidden = Marks.stats.hidden + 1 -- the game hides who they are: they can't be matched to KOS
+        return false
+    end
     local info = Seen.Info(unit)
     local p = Seen.Entry(info)
     if not (p and p.kos) then return false end
@@ -318,10 +324,63 @@ function Marks.MakeMacro()
     return true
 end
 
+-- After each press (an ordinary hook that runs once the game's secure code is done): notes what the
+-- press tried, and says in chat when it found nobody. A press comes as a "down" and an "up" click,
+-- so only one report per press.
+local reportedAt
+function Marks.AfterPress(self, _, down)
+    local now = GetTime()
+    Marks.lastPress = { down = tostring(down), text = self:GetAttribute("macrotext") or "", count = self:GetAttribute("count") or 0,
+        clicks = (Marks.lastPress and now - Marks.lastPress.at < 0.3) and Marks.lastPress.clicks + 1 or 1, at = now }
+    if reportedAt and now - reportedAt < 0.3 then return end
+    reportedAt = now
+    if C_Timer and type(C_Timer.After) == "function" then C_Timer.After(0.1, Marks.Report) else Marks.Report() end
+end
+
+-- Whether the last press got someone on the list; says so in chat when it didn't.
+function Marks.Report()
+    local press = Marks.lastPress
+    if not press then return end
+    local target = Safe.Bool(UnitExists, "target") and select(2, pcall(UnitName, "target"))
+    target = Safe.Name(target)
+    press.targeted = tostring(target)
+    if press.count == 0 then
+        ns.Print(L["No KOS player has been seen in the last minute."])
+        return
+    end
+    local names = {}
+    for _, e in ipairs(Marks.Nearby()) do
+        if e.name == target then press.hit = true; return end
+        names[#names + 1] = e.name
+    end
+    ns.Print(string.format(L["None of the KOS players seen in the last minute could be targeted: %s"], table.concat(names, ", ")))
+end
+
+-- Macro text on one line: "a | b".
+local function OneLine(text)
+    local trimmed = tostring(text):gsub("%s+$", "")
+    return (trimmed:gsub("\n", " | "))
+end
+
 -- For /npvp check.
 function Marks.Status()
     local list = Marks.Nearby()
     local macro = type(GetMacroIndexByName) == "function" and (GetMacroIndexByName(Marks.MACRO) or 0) > 0
-    return string.format("target button %s, macro %s, %d KOS nearby, %d on the button%s", tostring(button ~= nil), tostring(macro),
-        #list, button and (button:GetAttribute("count") or 0) or 0, pending and " (waiting for combat to end)" or "")
+    local names = {}
+    for _, e in ipairs(list) do names[#names + 1] = e.name end
+    local text = string.format("target button %s, macro %s, %d KOS nearby (%s), %d on the button%s; %d KOS checks hidden by the game",
+        tostring(button ~= nil), tostring(macro), #list, table.concat(names, ", "), button and (button:GetAttribute("count") or 0) or 0,
+        pending and " (waiting for combat to end)" or "", Marks.stats.hidden)
+    local press = Marks.lastPress
+    if press then
+        text = text .. string.format("; last press: %d click(s), last down=%s, %d on the button, tried [%s], target after: %s",
+            press.clicks, press.down, press.count, OneLine(press.text), tostring(press.targeted))
+    else
+        text = text .. "; the target button was never pressed"
+    end
+    if macro and type(GetMacroBody) == "function" then
+        local ok, body = pcall(GetMacroBody, GetMacroIndexByName(Marks.MACRO))
+        if ok then text = text .. string.format("; macro body [%s]", OneLine(body)) end
+    end
+    return text
 end

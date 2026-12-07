@@ -88,6 +88,8 @@ ns.RegisterLanguagePack("zhCN", "简体中文", {
     ["%s is on your KOS list."] = "%s 已在你的KOS列表中。",
     ["%s is off your KOS list."] = "%s 已移出你的KOS列表。",
     ["Show a skull over players on your KOS list"] = "在KOS列表中的玩家头上显示骷髅",
+    ["No KOS player has been seen in the last minute."] = "最近一分钟内没有见到KOS玩家。",
+    ["None of the KOS players seen in the last minute could be targeted: %s"] = "无法选中最近一分钟内见到的任何KOS玩家：%s",
     ["%s from your KOS list is nearby!"] = "你KOS列表中的%s就在附近！",
     ["You can't make macros during combat."] = "战斗中无法创建宏。",
     ["make the KOS target macro"] = "创建KOS目标宏",
